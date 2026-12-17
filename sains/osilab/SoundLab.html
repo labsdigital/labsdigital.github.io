@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SoundLab — Gelombang Bunyi &amp; Efek Doppler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#080e1b;
+  --panel:rgba(13,22,40,.92);
+  --panel2:#16223a;
+  --line:rgba(148,163,184,.18);
+  --line2:rgba(148,163,184,.34);
+  --ink:#eef3fb;
+  --mute:#9aabc3;
+  --blue:#38bdf8;
+  --violet:#818cf8;
+  --orange:#f97316;
+  --green:#34d399;
+  --amber:#f5a524;
+  --pink:#fb7185;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font:15px/1.45 "Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
+  overflow-x:clip;
+  background-image:radial-gradient(950px 620px at 50% 35%,#12203b,transparent 72%);
+}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+
+.app{
+  min-height:100%;
+  display:grid;
+  grid-template-rows:auto minmax(430px,1fr) auto;
+  gap:10px;
+  padding-block:12px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+
+/* Top bar */
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.grp{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{
+  display:flex;align-items:center;gap:4px;padding:4px;
+  border:1px solid var(--line);border-radius:16px;background:var(--panel);
+}
+.logo{display:flex;align-items:center;gap:9px;padding:6px 14px 6px 8px;font-weight:800;font-size:16px;letter-spacing:-.01em}
+.logo i{width:30px;height:30px;border-radius:50%;background:linear-gradient(140deg,#f59e0b,#ef4444);display:grid;place-items:center;flex:none}
+.logo span{color:var(--amber)}
+.seg{display:flex;align-items:center;gap:3px}
+.seg button{
+  border:0;background:none;border-radius:12px;padding:8px 13px;
+  font-weight:700;font-size:13.5px;color:#cbd5e1;min-height:38px;
+  transition:background .15s,color .15s;white-space:nowrap;
+}
+.seg button:hover{background:rgba(148,163,184,.12)}
+.seg button.on{
+  background:var(--c,#2a8ee0);color:#fff;
+  box-shadow:0 4px 14px color-mix(in srgb,var(--c,#2a8ee0) 45%,transparent);
+}
+#presets{--c:#2a8ee0}
+#viewMode{--c:#7c5cff}
+.ib{
+  width:38px;height:38px;border-radius:12px;border:1px solid var(--line);
+  background:none;display:grid;place-items:center;color:#cbd5e1;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.ib:hover{border-color:var(--line2);background:rgba(148,163,184,.12)}
+.ib.on{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 55%,transparent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+/* Stage */
+.stage{
+  position:relative;
+  display:grid;
+  grid-template-rows:minmax(310px,1fr) auto;
+  border:1px solid var(--line);border-radius:18px;overflow:hidden;
+  background:#0a1224;
+  background-image:
+    linear-gradient(rgba(148,163,184,.05) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(148,163,184,.05) 1px,transparent 1px);
+  background-size:40px 40px;
+}
+.sim-area{position:relative;width:100%;height:100%;min-height:310px}
+.sim-area canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+
+/* Readouts */
+.info{
+  position:absolute;left:12px;top:12px;
+  display:flex;gap:14px;padding:10px 14px;
+  border:1px solid var(--line);border-radius:14px;
+  background:var(--panel);pointer-events:none;
+  backdrop-filter:blur(6px);
+}
+.info div+div{border-left:1px solid var(--line);padding-left:14px}
+.info small{display:block;font-size:11px;font-weight:700;color:var(--mute);line-height:1.2;margin-bottom:2px}
+.info b{font-size:18px;white-space:nowrap}
+.info em{font-style:normal;font-size:12px;color:var(--mute);margin-left:3px}
+
+/* Status badge (top-right) */
+.status-card{
+  position:absolute;right:12px;top:12px;
+  padding:9px 14px;border:1px solid var(--line);border-radius:14px;
+  background:var(--panel);backdrop-filter:blur(6px);
+  text-align:right;pointer-events:none;max-width:250px;
+}
+.status-card small{display:block;font-size:11px;font-weight:700;color:var(--mute);margin-bottom:2px}
+.status-card b{font-size:14px;font-weight:800;display:block}
+.status-card span{font-size:12px;color:#cbd5e1}
+
+/* Playback pill */
+.play{
+  position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
+  display:flex;align-items:center;gap:8px;padding:6px 8px;
+  border:1px solid var(--line);border-radius:18px;background:var(--panel);
+  backdrop-filter:blur(6px);
+}
+.rb{
+  width:40px;height:40px;border-radius:50%;
+  border:1px solid var(--line2);background:var(--panel2);
+  display:grid;place-items:center;flex:none;
+  transition:transform .1s,background .15s;
+}
+.rb:hover{background:#223254}
+.rb:active{transform:scale(.95)}
+.rb.main{width:44px;height:44px;background:#2a8ee0;border-color:#2a8ee0}
+.rb.main:hover{background:#3b9ef0}
+.play .sep{width:1px;height:26px;background:var(--line)}
+#speed{--c:var(--orange);background:rgba(7,13,26,.6);border:1px solid var(--line);border-radius:14px;padding:3px}
+#speed button{padding:6px 11px;min-height:32px;font-size:12.5px}
+
+/* Graph strip */
+.graph-wrap{
+  position:relative;
+  border-top:1px solid var(--line);
+  background:rgba(6,11,22,.82);
+  padding:8px 14px 10px;
+}
+.graph-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:12px;color:var(--mute)}
+.graph-head b{color:#cbd5e1;font-weight:700}
+.graph-box{position:relative;height:94px;width:100%}
+.graph-box canvas{position:absolute;inset:0;width:100%;height:100%}
+
+/* Control strip */
+.ctrl{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr)) minmax(165px,.95fr) auto;
+  gap:14px 20px;align-items:center;
+  padding:14px 20px;
+  border:1px solid var(--line);border-radius:18px;background:var(--panel);
+}
+.sl.off{opacity:.38;pointer-events:none}
+.slh{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-bottom:2px}
+.slh span{font-weight:700;font-size:13.5px;white-space:nowrap}
+.stp{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.stp button{
+  width:24px;height:24px;border-radius:6px;
+  border:1px solid var(--line2);background:var(--panel2);
+  font-weight:800;line-height:1;padding:0;
+}
+.stp button:hover{background:#25375a}
+.stp output{min-width:66px;text-align:center;font-size:13px;color:var(--c);white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{
+  height:6px;border-radius:99px;
+  background:linear-gradient(90deg,var(--c) var(--p,50%),#273449 var(--p,50%));
+}
+input[type=range]::-moz-range-track{
+  height:6px;border-radius:99px;
+  background:linear-gradient(90deg,var(--c) var(--p,50%),#273449 var(--p,50%));
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+  background:#0a1224;border:4px solid var(--c);margin-top:-7px;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 25%,transparent);
+}
+input[type=range]::-moz-range-thumb{
+  width:13px;height:13px;border-radius:50%;
+  background:#0a1224;border:4px solid var(--c);
+}
+
+.med-box label{display:block;font-weight:700;font-size:13.5px;margin-bottom:6px;color:var(--ink)}
+.med-box select{
+  width:100%;padding:8px 10px;border-radius:10px;
+  border:1px solid var(--line2);background:#0f1b33;
+  color:var(--ink);font-size:13.5px;font-weight:600;cursor:pointer;
+}
+.med-box select:hover{border-color:var(--blue)}
+
+.tg{
+  display:grid;gap:6px;
+  border-left:1px solid var(--line);padding-left:18px;
+}
+.tg label{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.tg input{position:absolute;opacity:0}
+.sw{width:38px;height:22px;border-radius:99px;background:#334155;position:relative;transition:background .2s;flex:none}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.tg input:checked+.sw{background:#2a8ee0}
+.tg input:checked+.sw::after{transform:translateX(16px)}
+.tg input:focus-visible+.sw{outline:2px solid var(--blue);outline-offset:2px}
+
+/* Dialog */
+dialog{
+  max-width:min(600px,calc(100vw - 32px));
+  border:1px solid var(--line2);border-radius:18px;
+  background:#0e182b;color:var(--ink);padding:22px;
+}
+dialog::backdrop{background:rgba(2,6,14,.72)}
+dialog h2{margin:0 0 6px;font-size:24px;letter-spacing:-.02em}
+dialog ul{padding-left:20px;margin:10px 0 14px}
+dialog li{margin-bottom:7px;color:#cbd5e1}
+dialog li b{color:var(--ink)}
+.close{border:1px solid var(--line2);background:var(--panel2);border-radius:12px;padding:9px 18px;font-weight:700}
+
+/* Responsive */
+@media(max-width:1180px){
+  .ctrl{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tg{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:10px;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:14px 24px}
+}
+@media(max-width:880px){
+  .status-card{display:none}
+}
+@media(max-width:740px){
+  html,body{height:auto}
+  .app{grid-template-rows:auto auto auto}
+  .bar{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .bar .grp{display:contents}
+  .logo{grid-column:1;justify-self:start}
+  .icons{grid-column:2;grid-row:1}
+  #presets,#viewMode{grid-column:1/-1;overflow-x:auto}
+  #presets button,#viewMode button{flex:1}
+  .stage{display:flex;flex-direction:column}
+  .sim-area{height:min(48svh,340px);min-height:260px}
+  .info{position:static;border-radius:0;border:0;border-bottom:1px solid var(--line);justify-content:space-between;gap:8px;padding:8px 12px}
+  .info div+div{padding-left:8px}
+  .info b{font-size:15px}
+  .info small{font-size:10.5px}
+  .play{position:static;transform:none;justify-content:center;border-radius:0;border:0;border-top:1px solid var(--line);width:100%}
+  .ctrl{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:12px 14px}
+  .med-box{grid-column:1/-1}
+  .tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+}
+@media(max-width:420px){
+  .seg button{padding:7px 9px;font-size:12.5px}
+}
+@media(prefers-reduced-motion:reduce){.sw,.sw::after{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Top Bar -->
+  <div class="bar">
+    <div class="grp">
+      <div class="pill logo">
+        <i>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round">
+            <path d="M4 9h3l4-4v14l-4-4H4z"/>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+            <path d="M18.5 5.5a9 9 0 0 1 0 13"/>
+          </svg>
+        </i>
+        <b>Sound<span>Lab</span></b>
+      </div>
+      <div class="pill seg" id="presets" aria-label="Pilih contoh percobaan">
+        <button data-p="still">Sumber Diam</button>
+        <button data-p="slow">Sirine Pelan</button>
+        <button data-p="fast" class="on">Sirine Cepat</button>
+        <button data-p="mach">Mach 1+</button>
+      </div>
+    </div>
+    <div class="grp">
+      <div class="pill seg" id="viewMode" aria-label="Pilih tampilan gelombang">
+        <button data-v="doppler" class="on">Efek Doppler</button>
+        <button data-v="longi">Longitudinal</button>
+      </div>
+      <div class="pill icons">
+        <button class="ib" id="resetAll" title="Atur ulang semua" aria-label="Atur ulang semua">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg>
+        </button>
+        <button class="ib" id="snd" title="Aktifkan suara sirine" aria-label="Aktifkan suara sirine">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6"/></svg>
+        </button>
+        <button class="ib" id="helpB" title="Panduan belajar" aria-label="Panduan belajar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stage -->
+  <div class="stage" id="stage">
+    <div class="sim-area" id="simArea">
+      <canvas id="cv"></canvas>
+
+      <div class="info">
+        <div><small id="lbl1">Frekuensi (f₀)</small><b class="mono" id="val1" style="color:var(--violet)">440</b><em id="u1">Hz</em></div>
+        <div><small id="lbl2">Teramati (f')</small><b class="mono" id="val2" style="color:var(--amber)">440</b><em id="u2">Hz</em></div>
+        <div><small id="lbl3">Rasio Mach</small><b class="mono" id="val3" style="color:var(--green)">0,60</b><em id="u3">×v</em></div>
+        <div><small id="lbl4">Cepat bunyi</small><b class="mono" id="val4" style="color:var(--blue)">343</b><em id="u4">m/s</em></div>
+      </div>
+
+      <div class="status-card" id="statusCard">
+        <small>Arah relatif</small>
+        <b id="stTitle" style="color:var(--amber)">Mendekat ↑</b>
+        <span id="stDesc">Seret ikon telinga untuk memindahkan pengamat</span>
+      </div>
+
+      <div class="play">
+        <button class="rb" id="reCenter" title="Ulang posisi sumber (R)" aria-label="Ulang posisi sumber">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg>
+        </button>
+        <button class="rb main" id="pp" aria-label="Jeda"></button>
+        <button class="rb" id="stepB" title="Maju satu langkah" aria-label="Maju satu langkah">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5l10 7-10 7zM17 5h3v14h-3z"/></svg>
+        </button>
+        <span class="sep"></span>
+        <div class="seg" id="speed">
+          <button data-v="1" class="on">Normal</button>
+          <button data-v="0.3">Lambat</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Graph Strip -->
+    <div class="graph-wrap" id="graphWrap">
+      <div class="graph-head">
+        <b id="graphTitle">Grafik Frekuensi Teramati (f') vs Waktu</b>
+        <span id="graphSub">Garis putus-putus = frekuensi sumber (f₀)</span>
+      </div>
+      <div class="graph-box" id="graphBox">
+        <canvas id="gcv"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Control Strip -->
+  <div class="ctrl" id="ctrl">
+    <div class="med-box">
+      <label for="medSel">Medium rambat</label>
+      <select id="medSel">
+        <option value="343" selected>Udara 20°C (343 m/s)</option>
+        <option value="331">Udara 0°C (331 m/s)</option>
+        <option value="972">Helium (972 m/s)</option>
+        <option value="1480">Air (1.480 m/s)</option>
+      </select>
+    </div>
+    <div class="tg">
+      <label>Grafik bawah<input type="checkbox" id="tGraph" checked><span class="sw"></span></label>
+      <label>Garis / kurva<input type="checkbox" id="tOverlay" checked><span class="sw"></span></label>
+      <label>Label rapatan<input type="checkbox" id="tLabels" checked><span class="sw"></span></label>
+      <label>Suara sirine<input type="checkbox" id="tAudio"><span class="sw"></span></label>
+    </div>
+  </div>
+</div>
+
+<!-- Help Dialog -->
+<dialog id="help">
+  <h2>Panduan SoundLab</h2>
+  <p style="color:var(--mute);margin:0">Memahami perbedaan gelombang longitudinal (bunyi) dan fenomena Efek Doppler secara visual maupun audio.</p>
+  <ul>
+    <li><b>Mode Efek Doppler:</b> lingkaran menunjukkan muka gelombang bunyi. Saat sumber bergerak maju, lingkaran di depan <b>memadat</b> (frekuensi naik, nada lebih tinggi) dan di belakang <b>merenggang</b> (frekuensi turun).</li>
+    <li><b>Seret pengamat (ikon telinga):</b> pindahkan ke kiri, kanan, atas, atau bawah untuk merasakan perubahan pergeseran Doppler dari berbagai sudut.</li>
+    <li><b>Mach 1+ (Supersonik):</b> saat laju sumber melebihi laju bunyi ($v_s &gt; v$), muka gelombang saling menumpuk membentuk kerucut kejut (<i>sonic boom</i>).</li>
+    <li><b>Mode Longitudinal:</b> partikel udara bergetar <b>sejajar</b> dengan arah rambat gelombang, membentuk pola <b>Rapatan</b> (tekanan tinggi) dan <b>Renggangan</b> (tekanan rendah). Bandingkan dengan tali di <b>WaveLab</b> yang bergetar tegak lurus (transversal).</li>
+    <li><b>Suara Sirine:</b> aktifkan ikon speaker di kanan atas untuk mendengar langsung perubahan nada saat sumber melewati pengamat!</li>
+  </ul>
+  <p style="color:var(--mute);font-size:13.5px;margin:0 0 14px">Pintasan: <b>Spasi</b> untuk jeda/lanjut, <b>R</b> untuk mengulang posisi sumber.</p>
+  <form method="dialog" style="text-align:right"><button class="close">Mengerti</button></form>
+</dialog>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const fmt = (x, d) => Number(x).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const TAU = Math.PI * 2;
+
+  const PRESETS = {
+    still: { f0: 380, vsMach: 0.00, voMach: 0.00, amp: 65, c: 343 },
+    slow:  { f0: 440, vsMach: 0.25, voMach: 0.00, amp: 70, c: 343 },
+    fast:  { f0: 440, vsMach: 0.60, voMach: 0.00, amp: 75, c: 343 },
+    mach:  { f0: 420, vsMach: 1.15, voMach: 0.00, amp: 80, c: 343 }
+  };
+
+  const DEF = {
+    ...PRESETS.fast,
+    mode: 'doppler', // 'doppler' | 'longi'
+    speed: 1,
+    playing: true,
+    showGraph: true,
+    showOverlay: true,
+    showLabels: true,
+    audio: false
+  };
+
+  let st = { ...DEF };
+
+  // Simulation state
+  let tSim = 0;
+  let emitAcc = 0;
+  let rings = []; // {x, y, r, age}
+  let srcX = 0.22; // normalized [0..1] of width
+  let srcY = 0.50;
+  let obsX = 0.58; // draggable normalized [0..1]
+  let obsY = 0.62;
+  let obsDir = -1; // -1 = left, +1 = right when voMach != 0
+  let fObs = st.f0;
+  let fHist = []; // {t, f}
+  const HIST_SEC = 10;
+
+  // Longitudinal particle grid
+  const COLS = 36, ROWS = 9;
+  let parts = [];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      parts.push({ u: (c + 0.5) / COLS, v: (r + 0.5) / ROWS, jx: (Math.random() - 0.5) * 0.012, jy: (Math.random() - 0.5) * 0.025 });
+    }
+  }
+
+  // Audio synthesizer (Web Audio API)
+  let ac = null, osc = null, gain = null;
+  function updateAudio() {
+    if (!st.audio || !st.playing) {
+      if (gain && ac) gain.gain.setTargetAtTime(0, ac.currentTime, 0.04);
+      return;
+    }
+    try {
+      if (!ac) {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        osc = ac.createOscillator();
+        gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = st.f0;
+        gain.gain.value = 0;
+        osc.connect(gain).connect(ac.destination);
+        osc.start();
+      }
+      if (ac.state === 'suspended') ac.resume();
+      const targetFreq = st.mode === 'doppler' ? Math.max(90, Math.min(1800, fObs)) : st.f0;
+      const vol = st.mode === 'doppler' ? 0.055 * (0.4 + 0.6 * st.amp / 100) : 0.05 * (st.amp / 100);
+      osc.frequency.setTargetAtTime(targetFreq, ac.currentTime, 0.04);
+      gain.gain.setTargetAtTime(vol, ac.currentTime, 0.05);
+    } catch (e) {}
+  }
+
+  // Sliders
+  const CT = [
+    { k: 'f0', n: 'Frekuensi sumber (f₀)', min: 150, max: 880, step: 10, dec: 0, u: 'Hz', c: '#818cf8' },
+    { k: 'vsMach', n: 'Laju sumber (vₛ/v)', min: 0.0, max: 1.4, step: 0.05, dec: 2, u: '×v', c: '#34d399' },
+    { k: 'voMach', n: 'Laju pengamat (vₚ/v)', min: -0.5, max: 0.5, step: 0.05, dec: 2, u: '×v', c: '#38bdf8' },
+    { k: 'amp', n: 'Amplitudo bunyi', min: 15, max: 100, step: 1, dec: 0, u: '%', c: '#f5a524' }
+  ];
+
+  $('#ctrl').insertAdjacentHTML('afterbegin', CT.map(c => `
+    <div class="sl" id="sl-${c.k}" style="--c:${c.c}">
+      <div class="slh">
+        <span>${c.n}</span>
+        <div class="stp">
+          <button data-k="${c.k}" data-d="-1" aria-label="Kurangi ${c.n}">−</button>
+          <output class="mono" id="o-${c.k}"></output>
+          <button data-k="${c.k}" data-d="1" aria-label="Tambah ${c.n}">+</button>
+        </div>
+      </div>
+      <input type="range" id="r-${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" aria-label="${c.n}">
+    </div>
+  `).join(''));
+
+  function syncCtl() {
+    for (const c of CT) {
+      const r = $('#r-' + c.k);
+      r.value = st[c.k];
+      r.style.setProperty('--p', ((st[c.k] - c.min) / (c.max - c.min) * 100) + '%');
+      const prefix = c.k === 'voMach' && st[c.k] > 0 ? '+' : '';
+      $('#o-' + c.k).textContent = prefix + fmt(st[c.k], c.dec) + (c.u === '%' ? '%' : ' ' + c.u);
+    }
+    const isDop = st.mode === 'doppler';
+    $('#sl-vsMach').classList.toggle('off', !isDop);
+    $('#sl-voMach').classList.toggle('off', !isDop);
+    $('#medSel').value = String(st.c);
+    $('#graphWrap').hidden = !st.showGraph;
+    $('#tGraph').checked = st.showGraph;
+    $('#tOverlay').checked = st.showOverlay;
+    $('#tLabels').checked = st.showLabels;
+    $('#tAudio').checked = st.audio;
+    $('#snd').classList.toggle('on', st.audio);
+
+    $('#graphTitle').textContent = isDop
+      ? "Grafik Frekuensi Teramati (f') vs Waktu"
+      : 'Grafik Tekanan Udara (Rapatan & Renggangan)';
+    $('#graphSub').textContent = isDop
+      ? 'Garis putus-putus = frekuensi sumber (f₀)'
+      : 'Puncak = Rapatan (tekanan tinggi) · Lembah = Renggangan';
+
+    updateReadouts();
+    updateAudio();
+  }
+
+  function clearPreset() {
+    $$('#presets button').forEach(b => b.classList.remove('on'));
+  }
+
+  for (const c of CT) {
+    $('#r-' + c.k).addEventListener('input', e => {
+      st[c.k] = +e.target.value;
+      clearPreset();
+      syncCtl();
+    });
+  }
+
+  $('#ctrl').addEventListener('click', e => {
+    const b = e.target.closest('.stp button');
+    if (!b) return;
+    const c = CT.find(x => x.k === b.dataset.k);
+    st[c.k] = Math.min(c.max, Math.max(c.min, +(st[c.k] + c.step * b.dataset.d).toFixed(4)));
+    clearPreset();
+    syncCtl();
+  });
+
+  $('#medSel').addEventListener('change', e => {
+    st.c = +e.target.value;
+    syncCtl();
+  });
+
+  $('#presets').addEventListener('click', e => {
+    const b = e.target.closest('button[data-p]');
+    if (!b) return;
+    Object.assign(st, PRESETS[b.dataset.p]);
+    $$('#presets button').forEach(x => x.classList.toggle('on', x === b));
+    resetSource();
+    setPlay(true);
+    syncCtl();
+  });
+
+  $('#viewMode').addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]');
+    if (!b) return;
+    st.mode = b.dataset.v;
+    $$('#viewMode button').forEach(x => x.classList.toggle('on', x === b));
+    syncCtl();
+    resizeAll();
+  });
+
+  $('#speed').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    st.speed = +b.dataset.v;
+    $$('#speed button').forEach(x => x.classList.toggle('on', x === b));
+  });
+
+  $('#tGraph').onchange = e => { st.showGraph = e.target.checked; syncCtl(); resizeAll(); };
+  $('#tOverlay').onchange = e => { st.showOverlay = e.target.checked; };
+  $('#tLabels').onchange = e => { st.showLabels = e.target.checked; };
+  $('#tAudio').onchange = e => { st.audio = e.target.checked; syncCtl(); };
+  $('#snd').onclick = () => { st.audio = !st.audio; syncCtl(); };
+
+  const PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>';
+  const PAUSE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+  function setPlay(p) {
+    st.playing = p;
+    $('#pp').innerHTML = p ? PAUSE : PLAY;
+    $('#pp').setAttribute('aria-label', p ? 'Jeda' : 'Jalankan');
+    updateAudio();
+  }
+  $('#pp').onclick = () => setPlay(!st.playing);
+  $('#reCenter').onclick = () => { resetSource(); setPlay(true); };
+  $('#stepB').onclick = () => { setPlay(false); stepSim(1 / 30); updateReadouts(); };
+
+  $('#helpB').onclick = () => {
+    try { $('#help').showModal(); } catch (e) { $('#help').setAttribute('open', ''); }
+  };
+
+  $('#resetAll').onclick = () => {
+    st = { ...DEF };
+    $$('#presets button').forEach(b => b.classList.toggle('on', b.dataset.p === 'fast'));
+    $$('#viewMode button').forEach(b => b.classList.toggle('on', b.dataset.v === 'doppler'));
+    $$('#speed button').forEach(b => b.classList.toggle('on', b.dataset.v === '1'));
+    obsX = 0.58; obsY = 0.62;
+    resetSource();
+    setPlay(true);
+    syncCtl();
+    resizeAll();
+  };
+
+  document.addEventListener('keydown', e => {
+    if (/^(INPUT|SELECT|BUTTON)$/.test(e.target.tagName) && e.code === 'Space') return;
+    if (e.code === 'Space') { e.preventDefault(); setPlay(!st.playing); }
+    if (e.key === 'r' || e.key === 'R') { resetSource(); setPlay(true); }
+  });
+
+  function resetSource() {
+    srcX = st.vsMach === 0 ? 0.42 : 0.14;
+    srcY = 0.50;
+    rings = [];
+    emitAcc = 0;
+    fHist = [];
+  }
+
+  // Canvas sizing
+  const cv = $('#cv'), ctx = cv.getContext('2d');
+  const gcv = $('#gcv'), gctx = gcv.getContext('2d');
+  let W = 800, H = 360, dpr = 1, GW = 800, GH = 94;
+
+  function resizeAll() {
+    const r = $('#simArea').getBoundingClientRect();
+    W = Math.max(260, r.width);
+    H = Math.max(220, r.height);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+
+    if (st.showGraph) {
+      const gr = $('#graphBox').getBoundingClientRect();
+      GW = Math.max(200, gr.width);
+      GH = Math.max(60, gr.height);
+      gcv.width = Math.round(GW * dpr);
+      gcv.height = Math.round(GH * dpr);
+    }
+  }
+  const ro = new ResizeObserver(resizeAll);
+  ro.observe($('#stage'));
+
+  // Physics step
+  const WAVE_PX_SEC = 135; // visual wave speed in px/s
+
+  function calcDoppler() {
+    const dx = (obsX - srcX) * W;
+    const dy = (obsY - srcY) * H;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist, uy = dy / dist;
+    // Source moves right (+x); radial component toward observer
+    const vsr = st.vsMach * ux;
+    // Observer moves horizontally if voMach != 0 (toward source = positive slider)
+    const vor = st.voMach;
+    const denom = Math.max(0.08, 1 - vsr);
+    const freq = st.f0 * Math.max(0.2, 1 + vor) / denom;
+    return { f: Math.min(st.f0 * 3.0, freq), approaching: ux > 0.04 && st.vsMach > 0, receding: ux < -0.04 && st.vsMach > 0, ux };
+  }
+
+  function stepSim(dt) {
+    tSim += dt;
+
+    if (st.mode === 'doppler') {
+      const vSrcPx = st.vsMach * WAVE_PX_SEC;
+      srcX += (vSrcPx * dt) / Math.max(300, W);
+      if (st.vsMach === 0) {
+        // Keep centered gently if stationary
+        srcX += (0.42 - srcX) * Math.min(1, dt * 4);
+      } else if (srcX > 1.08) {
+        srcX = -0.06;
+        rings = [];
+      }
+
+      // Emit wavefront ring visually proportional to f0 (clamped so rings stay readable)
+      const visRate = 1.6 + ((st.f0 - 150) / 730) * 3.0;
+      const emitDt = 1 / visRate;
+      emitAcc += dt;
+      while (emitAcc >= emitDt) {
+        emitAcc -= emitDt;
+        rings.push({ x: srcX * W, y: srcY * H, r: 4, age: 0 });
+      }
+
+      for (let i = rings.length - 1; i >= 0; i--) {
+        rings[i].r += WAVE_PX_SEC * dt;
+        rings[i].age += dt;
+        if (rings[i].r > Math.hypot(W, H) * 0.95) rings.splice(i, 1);
+      }
+
+      const d = calcDoppler();
+      fObs = d.f;
+      if (!fHist.length || tSim - fHist[fHist.length - 1].t >= 0.05) {
+        fHist.push({ t: tSim, f: fObs });
+        const cut = tSim - HIST_SEC;
+        while (fHist.length > 2 && fHist[0].t < cut) fHist.shift();
+      }
+    } else {
+      // Longitudinal mode: just advance tSim smoothly
+      fObs = st.f0;
+    }
+
+    updateAudio();
+  }
+
+  function updateReadouts() {
+    if (st.mode === 'doppler') {
+      const d = calcDoppler();
+      $('#lbl1').textContent = 'Frekuensi (f₀)';
+      $('#val1').textContent = fmt(st.f0, 0);
+      $('#u1').textContent = 'Hz';
+
+      $('#lbl2').textContent = "Teramati (f')";
+      $('#val2').textContent = fmt(fObs, 0);
+      $('#u2').textContent = 'Hz';
+      $('#val2').style.color = fObs > st.f0 * 1.03 ? 'var(--amber)' : fObs < st.f0 * 0.97 ? 'var(--blue)' : 'var(--ink)';
+
+      $('#lbl3').textContent = 'Rasio Mach';
+      $('#val3').textContent = fmt(st.vsMach, 2);
+      $('#u3').textContent = '×v';
+
+      $('#lbl4').textContent = 'Cepat bunyi';
+      $('#val4').textContent = fmt(st.c, 0);
+      $('#u4').textContent = 'm/s';
+
+      if (st.vsMach >= 1) {
+        $('#stTitle').textContent = 'Supersonik (Mach 1+)';
+        $('#stTitle').style.color = 'var(--pink)';
+        $('#stDesc').textContent = 'Muka gelombang menumpuk membentuk kerucut kejut';
+      } else if (d.approaching) {
+        $('#stTitle').textContent = 'Sumber Mendekat ↑';
+        $('#stTitle').style.color = 'var(--amber)';
+        $('#stDesc').textContent = 'Gelombang memadat → nada terdengar lebih tinggi';
+      } else if (d.receding) {
+        $('#stTitle').textContent = 'Sumber Menjauh ↓';
+        $('#stTitle').style.color = 'var(--blue)';
+        $('#stDesc').textContent = 'Gelombang merenggang → nada terdengar lebih rendah';
+      } else {
+        $('#stTitle').textContent = 'Frekuensi Tetap';
+        $('#stTitle').style.color = 'var(--green)';
+        $('#stDesc').textContent = 'Seret ikon telinga atau naikkan laju sumber';
+      }
+    } else {
+      const visFreq = 0.6 + ((st.f0 - 150) / 730) * 1.8;
+      const lambdaReal = st.c / st.f0;
+      $('#lbl1').textContent = 'Frekuensi (f)';
+      $('#val1').textContent = fmt(st.f0, 0);
+      $('#u1').textContent = 'Hz';
+
+      $('#lbl2').textContent = 'Panjang gel. (λ)';
+      $('#val2').textContent = fmt(lambdaReal, 2);
+      $('#val2').style.color = 'var(--green)';
+      $('#u2').textContent = 'm';
+
+      $('#lbl3').textContent = 'Cepat rambat';
+      $('#val3').textContent = fmt(st.c, 0);
+      $('#u3').textContent = 'm/s';
+
+      $('#lbl4').textContent = 'Amplitudo';
+      $('#val4').textContent = fmt(st.amp, 0);
+      $('#u4').textContent = '%';
+
+      $('#stTitle').textContent = 'Gelombang Longitudinal';
+      $('#stTitle').style.color = 'var(--green)';
+      $('#stDesc').textContent = 'Partikel udara bergetar sejajar arah rambat';
+    }
+  }
+
+  // Drawing
+  function drawDoppler() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    // Subtle track line for moving source
+    ctx.setLineDash([6, 8]);
+    ctx.strokeStyle = 'rgba(148,163,184,.2)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, srcY * H);
+    ctx.lineTo(W, srcY * H);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Wavefront rings
+    if (st.showOverlay) {
+      const maxR = Math.hypot(W, H) * 0.85;
+      for (const rg of rings) {
+        const alpha = Math.max(0.05, 0.72 * (1 - rg.r / maxR)) * (0.45 + 0.55 * st.amp / 100);
+        ctx.strokeStyle = `rgba(56,189,248,${alpha.toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(rg.x, rg.y, rg.r, 0, TAU);
+        ctx.stroke();
+      }
+    }
+
+    // Mach cone guide when supersonic
+    if (st.vsMach > 1.0 && st.showOverlay) {
+      const sx = srcX * W, sy = srcY * H;
+      const sinA = 1 / st.vsMach;
+      const ang = Math.asin(Math.min(1, sinA));
+      const coneLen = Math.min(W, 650);
+      ctx.strokeStyle = 'rgba(251,113,133,.75)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - Math.cos(ang) * coneLen, sy - Math.sin(ang) * coneLen);
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - Math.cos(ang) * coneLen, sy + Math.sin(ang) * coneLen);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Observer (draggable ear icon badge)
+    const ox = obsX * W, oy = obsY * H;
+    ctx.save();
+    ctx.shadowColor = 'rgba(56,189,248,.45)';
+    ctx.shadowBlur = draggingObs ? 24 : 14;
+    ctx.fillStyle = draggingObs ? '#0284c7' : '#0f2342';
+    ctx.strokeStyle = fObs > st.f0 * 1.03 ? '#f5a524' : fObs < st.f0 * 0.97 ? '#38bdf8' : '#34d399';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(ox, oy, 20, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Ear/listener glyph inside circle
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(ox - 1, oy - 1, 7, -Math.PI * 0.65, Math.PI * 0.45);
+    ctx.arc(ox - 2, oy + 4, 3, 0, Math.PI);
+    ctx.stroke();
+
+    if (st.showLabels) {
+      ctx.font = '700 11.5px "Plus Jakarta Sans",sans-serif';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.textAlign = 'center';
+      ctx.fillText('Pengamat', ox, oy + 32);
+    }
+
+    // Sound Source (glowing pulsing siren)
+    const sx = srcX * W, sy = srcY * H;
+    const pulse = 1 + 0.14 * Math.sin(tSim * 14);
+    ctx.save();
+    ctx.shadowColor = 'rgba(245,158,11,.65)';
+    ctx.shadowBlur = 22;
+    const sg = ctx.createRadialGradient(sx - 4, sy - 4, 2, sx, sy, 18 * pulse);
+    sg.addColorStop(0, '#fef08a');
+    sg.addColorStop(0.45, '#f59e0b');
+    sg.addColorStop(1, '#dc2626');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 16 * pulse, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    if (st.vsMach > 0) {
+      // Forward direction arrow
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(sx + 22, sy);
+      ctx.lineTo(sx + 38, sy);
+      ctx.lineTo(sx + 32, sy - 5);
+      ctx.moveTo(sx + 38, sy);
+      ctx.lineTo(sx + 32, sy + 5);
+      ctx.stroke();
+    }
+
+    if (st.showLabels) {
+      ctx.font = '700 11.5px "Plus Jakarta Sans",sans-serif';
+      ctx.fillStyle = '#fde68a';
+      ctx.textAlign = 'center';
+      ctx.fillText('Sumber Bunyi', sx, sy - 27);
+    }
+  }
+
+  function drawLongitudinal() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const padL = 78, padR = 34;
+    const tubeTop = Math.max(66, H * 0.24);
+    const tubeBot = Math.min(H - 72, H * 0.78);
+    const tubeH = Math.max(110, tubeBot - tubeTop);
+    const tubeW = Math.max(200, W - padL - padR);
+
+    // Visual wavenumber k & omega
+    const visFreq = 0.65 + ((st.f0 - 150) / 730) * 1.9;
+    const lambdaPx = Math.max(110, 320 / (0.65 + ((st.f0 - 150) / 730) * 1.6));
+    const k = TAU / lambdaPx;
+    const w = TAU * visFreq;
+    const ampPx = (st.amp / 100) * Math.min(26, lambdaPx * 0.14);
+
+    // Tube walls
+    ctx.fillStyle = 'rgba(15,27,51,.55)';
+    ctx.fillRect(padL, tubeTop, tubeW, tubeH);
+    ctx.strokeStyle = 'rgba(148,163,184,.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(padL, tubeTop); ctx.lineTo(padL + tubeW, tubeTop);
+    ctx.moveTo(padL, tubeBot); ctx.lineTo(padL + tubeW, tubeBot);
+    ctx.stroke();
+
+    // Membrane speaker oscillating at left
+    const memX = padL + ampPx * Math.sin(w * tSim);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(padL - 28, tubeTop + tubeH * 0.22, 22, tubeH * 0.56);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(memX, tubeTop + 8);
+    ctx.lineTo(memX, tubeBot - 8);
+    ctx.stroke();
+
+    // Air particles oscillating longitudinally
+    for (const p of parts) {
+      const x0 = padL + (p.u + p.jx) * tubeW;
+      const y0 = tubeTop + (p.v + p.jy) * tubeH;
+      const phase = k * (x0 - padL) - w * tSim;
+      const dx = ampPx * Math.sin(phase);
+      const px = x0 + dx;
+      if (px < memX + 4 || px > padL + tubeW - 2) continue;
+
+      // Compression occurs where -cos(phase) is max
+      const comp = Math.max(-1, Math.min(1, -Math.cos(phase)));
+      const rad = 3.2 + (comp + 1) * 1.1;
+      const col = comp > 0
+        ? `rgba(245,165,36,${(0.45 + comp * 0.55).toFixed(2)})`
+        : `rgba(56,189,248,${(0.35 + (1 + comp) * 0.4).toFixed(2)})`;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(px, y0, rad, 0, TAU);
+      ctx.fill();
+    }
+
+    // Highlight one tracked particle column in bright white so motion is super obvious
+    const trackX0 = padL + tubeW * 0.42;
+    const trackPhase = k * (trackX0 - padL) - w * tSim;
+    const trackX = trackX0 + ampPx * Math.sin(trackPhase);
+    const trackY = tubeTop + tubeH * 0.5;
+    ctx.strokeStyle = 'rgba(255,255,255,.35)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(trackX0, tubeTop); ctx.lineTo(trackX0, tubeBot); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(trackX, trackY, 7, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.stroke();
+
+    // Rapatan / Renggangan labels on first visible crest/trough
+    if (st.showLabels) {
+      ctx.font = '700 11.5px "Plus Jakarta Sans",sans-serif';
+      ctx.textAlign = 'center';
+      const firstPhase = (w * tSim) % lambdaPx;
+      for (let x = padL + firstPhase - lambdaPx; x < padL + tubeW - 30; x += lambdaPx) {
+        const compX = x + lambdaPx * 0.25;
+        const rareX = x + lambdaPx * 0.75;
+        if (compX > padL + 30 && compX < padL + tubeW - 30) {
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillText('Rapatan', compX, tubeTop - 12);
+        }
+        if (rareX > padL + 30 && rareX < padL + tubeW - 30) {
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText('Renggangan', rareX, tubeTop - 12);
+        }
+      }
+    }
+
+    // Optional overlaid pressure wave inside tube
+    if (st.showOverlay) {
+      ctx.strokeStyle = 'rgba(244,63,94,.78)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const u = i / 120;
+        const px = padL + u * tubeW;
+        const comp = -Math.cos(k * (px - padL) - w * tSim);
+        const py = tubeTop + tubeH * 0.5 - comp * (tubeH * 0.32 * (st.amp / 100));
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+  }
+
+  function drawGraph() {
+    if (!st.showGraph) return;
+    gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gctx.clearRect(0, 0, GW, GH);
+
+    const padL = 48, padR = 14, padT = 10, padB = 16;
+    const pw = GW - padL - padR;
+    const ph = GH - padT - padB;
+
+    if (st.mode === 'doppler') {
+      const fMin = Math.max(80, st.f0 * 0.45);
+      const fMax = st.f0 * 2.1;
+      const yFor = f => padT + ph - ((Math.max(fMin, Math.min(fMax, f)) - fMin) / (fMax - fMin)) * ph;
+
+      // Baseline f0 dashed
+      const y0 = yFor(st.f0);
+      gctx.setLineDash([4, 4]);
+      gctx.strokeStyle = 'rgba(129,140,248,.65)';
+      gctx.lineWidth = 1.5;
+      gctx.beginPath(); gctx.moveTo(padL, y0); gctx.lineTo(GW - padR, y0); gctx.stroke();
+      gctx.setLineDash([]);
+
+      gctx.font = '600 10px "JetBrains Mono",monospace';
+      gctx.fillStyle = '#a5b4fc';
+      gctx.textAlign = 'right';
+      gctx.textBaseline = 'middle';
+      gctx.fillText(fmt(st.f0, 0) + ' Hz', padL - 6, y0);
+
+      const tEnd = Math.max(HIST_SEC, tSim);
+      const tStart = tEnd - HIST_SEC;
+      if (fHist.length > 1) {
+        gctx.strokeStyle = '#f5a524';
+        gctx.lineWidth = 2.6;
+        gctx.lineJoin = 'round';
+        gctx.beginPath();
+        let started = false;
+        for (const pt of fHist) {
+          if (pt.t < tStart - 0.1) continue;
+          const px = padL + ((pt.t - tStart) / HIST_SEC) * pw;
+          const py = yFor(pt.f);
+          if (!started) { gctx.moveTo(px, py); started = true; }
+          else gctx.lineTo(px, py);
+        }
+        gctx.stroke();
+      }
+
+      gctx.textAlign = 'center';
+      gctx.textBaseline = 'top';
+      gctx.fillStyle = 'rgba(154,171,195,.75)';
+      gctx.fillText(fmt(tStart, 0) + ' s', padL + 10, padT + ph + 3);
+      gctx.fillText(fmt(tEnd, 0) + ' s', GW - padR - 14, padT + ph + 3);
+    } else {
+      // Longitudinal instantaneous pressure wave
+      const yZero = padT + ph / 2;
+      gctx.setLineDash([4, 4]);
+      gctx.strokeStyle = 'rgba(148,163,184,.4)';
+      gctx.beginPath(); gctx.moveTo(padL, yZero); gctx.lineTo(GW - padR, yZero); gctx.stroke();
+      gctx.setLineDash([]);
+
+      const visFreq = 0.65 + ((st.f0 - 150) / 730) * 1.9;
+      const lambdaPx = Math.max(110, 320 / (0.65 + ((st.f0 - 150) / 730) * 1.6));
+      const k = TAU / lambdaPx;
+      const w = TAU * visFreq;
+      const tubeW = Math.max(200, W - 78 - 34);
+
+      gctx.strokeStyle = '#fb7185';
+      gctx.lineWidth = 2.6;
+      gctx.beginPath();
+      for (let i = 0; i <= 140; i++) {
+        const u = i / 140;
+        const comp = -Math.cos(k * (u * tubeW) - w * tSim);
+        const px = padL + u * pw;
+        const py = yZero - comp * (ph * 0.44 * (st.amp / 100));
+        if (i === 0) gctx.moveTo(px, py); else gctx.lineTo(px, py);
+      }
+      gctx.stroke();
+
+      gctx.font = '600 10px "JetBrains Mono",monospace';
+      gctx.fillStyle = '#fbbf24';
+      gctx.textAlign = 'right';
+      gctx.textBaseline = 'middle';
+      gctx.fillText('+', padL - 8, padT + 6);
+      gctx.fillStyle = '#7dd3fc';
+      gctx.fillText('−', padL - 8, padT + ph - 6);
+    }
+  }
+
+  // Drag observer in Doppler mode
+  let draggingObs = false;
+  const getPos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+
+  cv.addEventListener('pointerdown', e => {
+    if (st.mode !== 'doppler') return;
+    const [x, y] = getPos(e);
+    if (Math.hypot(x - obsX * W, y - obsY * H) <= 30) {
+      draggingObs = true;
+      cv.setPointerCapture(e.pointerId);
+      cv.style.cursor = 'grabbing';
+    }
+  });
+
+  cv.addEventListener('pointermove', e => {
+    if (st.mode !== 'doppler') { cv.style.cursor = 'default'; return; }
+    const [x, y] = getPos(e);
+    if (draggingObs) {
+      obsX = Math.max(0.06, Math.min(0.94, x / W));
+      obsY = Math.max(0.18, Math.min(0.86, y / H));
+      updateReadouts();
+    } else {
+      cv.style.cursor = Math.hypot(x - obsX * W, y - obsY * H) <= 30 ? 'grab' : 'default';
+    }
+  });
+
+  const endDrag = () => { draggingObs = false; cv.style.cursor = 'default'; };
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+
+  // Main animation loop
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    if (st.playing) stepSim(dt * st.speed);
+    if (st.mode === 'doppler') drawDoppler();
+    else drawLongitudinal();
+    drawGraph();
+    updateReadouts();
+
+    requestAnimationFrame(frame);
+  }
+
+  // Init
+  resetSource();
+  syncCtl();
+  resizeAll();
+  setPlay(true);
+  // Pre-warm wavefront rings so opening frame looks rich immediately
+  for (let i = 0; i < 110; i++) stepSim(1 / 40);
+  updateReadouts();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

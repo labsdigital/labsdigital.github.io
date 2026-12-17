@@ -1,0 +1,1183 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SpringLab — Simulasi Massa-Pegas Interaktif</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#080e1b;
+  --panel:rgba(13,22,40,.92);
+  --panel2:#16223a;
+  --line:rgba(148,163,184,.18);
+  --line2:rgba(148,163,184,.34);
+  --ink:#eef3fb;
+  --mute:#9aabc3;
+  --blue:#38bdf8;
+  --violet:#818cf8;
+  --orange:#f97316;
+  --green:#34d399;
+  --amber:#f5a524;
+  --pink:#fb7185;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font:15px/1.45 "Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
+  overflow-x:clip;
+  background-image:radial-gradient(950px 620px at 50% 35%,#12203b,transparent 72%);
+}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+
+.app{
+  min-height:100%;
+  display:grid;
+  grid-template-rows:auto minmax(430px,1fr) auto;
+  gap:10px;
+  padding-block:12px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+
+/* Top bar */
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.grp{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{
+  display:flex;align-items:center;gap:4px;padding:4px;
+  border:1px solid var(--line);border-radius:16px;background:var(--panel);
+}
+.logo{display:flex;align-items:center;gap:9px;padding:6px 14px 6px 8px;font-weight:800;font-size:16px;letter-spacing:-.01em}
+.logo i{width:30px;height:30px;border-radius:50%;background:linear-gradient(140deg,#34d399,#2563eb);display:grid;place-items:center;flex:none}
+.logo span{color:var(--green)}
+.seg{display:flex;align-items:center;gap:3px}
+.seg button{
+  border:0;background:none;border-radius:12px;padding:8px 13px;
+  font-weight:700;font-size:13.5px;color:#cbd5e1;min-height:38px;
+  transition:background .15s,color .15s;white-space:nowrap;
+}
+.seg button:hover{background:rgba(148,163,184,.12)}
+.seg button.on{
+  background:var(--c,#2a8ee0);color:#fff;
+  box-shadow:0 4px 14px color-mix(in srgb,var(--c,#2a8ee0) 45%,transparent);
+}
+#presets{--c:#2a8ee0}
+#orient{--c:#7c5cff}
+.ib{
+  width:38px;height:38px;border-radius:12px;border:1px solid var(--line);
+  background:none;display:grid;place-items:center;color:#cbd5e1;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.ib:hover{border-color:var(--line2);background:rgba(148,163,184,.12)}
+.ib.on{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 55%,transparent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+/* Stage */
+.stage{
+  position:relative;
+  display:grid;
+  grid-template-rows:minmax(300px,1fr) auto;
+  border:1px solid var(--line);border-radius:18px;overflow:hidden;
+  background:#0a1224;
+  background-image:
+    linear-gradient(rgba(148,163,184,.05) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(148,163,184,.05) 1px,transparent 1px);
+  background-size:40px 40px;
+}
+.sim-area{position:relative;width:100%;height:100%;min-height:300px}
+.sim-area canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+
+/* Readouts */
+.info{
+  position:absolute;left:12px;top:12px;
+  display:flex;gap:14px;padding:10px 14px;
+  border:1px solid var(--line);border-radius:14px;
+  background:var(--panel);pointer-events:none;
+  backdrop-filter:blur(6px);
+}
+.info div+div{border-left:1px solid var(--line);padding-left:14px}
+.info small{display:block;font-size:11px;font-weight:700;color:var(--mute);line-height:1.2;margin-bottom:2px}
+.info b{font-size:18px;white-space:nowrap}
+.info em{font-style:normal;font-size:12px;color:var(--mute);margin-left:3px}
+
+.hint-badge{
+  position:absolute;left:50%;top:12px;transform:translateX(-50%);
+  padding:6px 12px;border-radius:99px;
+  border:1px solid var(--line);background:rgba(13,22,40,.82);
+  font-size:12.5px;font-weight:600;color:#cbd5e1;
+  pointer-events:none;white-space:nowrap;
+}
+
+/* Energy card */
+.energy-card{
+  position:absolute;right:12px;top:12px;width:190px;
+  padding:11px 12px 10px;border:1px solid var(--line);border-radius:16px;
+  background:var(--panel);backdrop-filter:blur(6px);
+}
+.energy-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.energy-head small{font-size:12px;font-weight:800;color:#cbd5e1}
+.energy-head span{font-size:11px;color:var(--mute)}
+.ebars{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end}
+.ecol{display:flex;flex-direction:column;align-items:center;gap:4px}
+.ebar-track{
+  width:100%;height:96px;border-radius:8px;overflow:hidden;
+  background:#050a14;border:1px solid var(--line);
+  display:flex;align-items:flex-end;
+}
+.ebar-fill{width:100%;height:0%;border-radius:6px 6px 0 0;transition:height .05s linear}
+.ecol small{font-size:11px;font-weight:700;color:var(--mute)}
+.ecol output{font-size:11px;color:var(--ink);white-space:nowrap}
+
+/* Playback pill */
+.play{
+  position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
+  display:flex;align-items:center;gap:8px;padding:6px 8px;
+  border:1px solid var(--line);border-radius:18px;background:var(--panel);
+  backdrop-filter:blur(6px);
+}
+.rb{
+  width:40px;height:40px;border-radius:50%;
+  border:1px solid var(--line2);background:var(--panel2);
+  display:grid;place-items:center;flex:none;
+  transition:transform .1s,background .15s;
+}
+.rb:hover{background:#223254}
+.rb:active{transform:scale(.95)}
+.rb.main{width:44px;height:44px;background:#2a8ee0;border-color:#2a8ee0}
+.rb.main:hover{background:#3b9ef0}
+.play .sep{width:1px;height:26px;background:var(--line)}
+#speed{--c:var(--orange);background:rgba(7,13,26,.6);border:1px solid var(--line);border-radius:14px;padding:3px}
+#speed button{padding:6px 11px;min-height:32px;font-size:12.5px}
+
+/* Timer */
+.timer{
+  position:absolute;right:12px;bottom:12px;width:168px;
+  padding:10px;border:1px solid var(--line);border-radius:16px;
+  background:var(--panel);backdrop-filter:blur(6px);
+}
+.timer small{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;color:#93c5fd}
+.timer small::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--tc,#64748b)}
+.tdisp{
+  margin:7px 0;padding:7px;border-radius:10px;
+  background:#050a14;border:1px solid var(--line);
+  text-align:center;font-size:21px;white-space:nowrap;
+}
+.tdisp span{color:var(--blue);font-size:15px}
+.tbtn{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tbtn button{
+  height:34px;border-radius:9px;border:1px solid var(--line);
+  background:var(--panel2);display:grid;place-items:center;
+}
+.tbtn button.go{background:#2a8ee0;border-color:#2a8ee0}
+
+/* Graph strip */
+.graph-wrap{
+  position:relative;
+  border-top:1px solid var(--line);
+  background:rgba(6,11,22,.82);
+  padding:8px 14px 10px;
+}
+.graph-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:12px;color:var(--mute)}
+.graph-head b{color:#cbd5e1;font-weight:700}
+.graph-box{position:relative;height:94px;width:100%}
+.graph-box canvas{position:absolute;inset:0;width:100%;height:100%}
+
+/* Control strip */
+.ctrl{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr)) minmax(165px,.95fr) auto;
+  gap:14px 20px;align-items:center;
+  padding:14px 20px;
+  border:1px solid var(--line);border-radius:18px;background:var(--panel);
+}
+.slh{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-bottom:2px}
+.slh span{font-weight:700;font-size:13.5px;white-space:nowrap}
+.stp{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.stp button{
+  width:24px;height:24px;border-radius:6px;
+  border:1px solid var(--line2);background:var(--panel2);
+  font-weight:800;line-height:1;padding:0;
+}
+.stp button:hover{background:#25375a}
+.stp output{min-width:64px;text-align:center;font-size:13px;color:var(--c);white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{
+  height:6px;border-radius:99px;
+  background:linear-gradient(90deg,var(--c) var(--p,50%),#273449 var(--p,50%));
+}
+input[type=range]::-moz-range-track{
+  height:6px;border-radius:99px;
+  background:linear-gradient(90deg,var(--c) var(--p,50%),#273449 var(--p,50%));
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+  background:#0a1224;border:4px solid var(--c);margin-top:-7px;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 25%,transparent);
+}
+input[type=range]::-moz-range-thumb{
+  width:13px;height:13px;border-radius:50%;
+  background:#0a1224;border:4px solid var(--c);
+}
+
+.grav-box{transition:opacity .2s}
+.grav-box.off{opacity:.4;pointer-events:none}
+.grav-box label{display:block;font-weight:700;font-size:13.5px;margin-bottom:6px;color:var(--ink)}
+.grav-box select{
+  width:100%;padding:8px 10px;border-radius:10px;
+  border:1px solid var(--line2);background:#0f1b33;
+  color:var(--ink);font-size:13.5px;font-weight:600;cursor:pointer;
+}
+.grav-box select:hover{border-color:var(--blue)}
+.grav-note{font-size:11px;color:var(--mute);margin-top:4px;min-height:14px}
+
+.tg{
+  display:grid;gap:6px;
+  border-left:1px solid var(--line);padding-left:18px;
+}
+.tg label{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.tg input{position:absolute;opacity:0}
+.sw{width:38px;height:22px;border-radius:99px;background:#334155;position:relative;transition:background .2s;flex:none}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.tg input:checked+.sw{background:#2a8ee0}
+.tg input:checked+.sw::after{transform:translateX(16px)}
+.tg input:focus-visible+.sw{outline:2px solid var(--blue);outline-offset:2px}
+
+/* Dialog */
+dialog{
+  max-width:min(590px,calc(100vw - 32px));
+  border:1px solid var(--line2);border-radius:18px;
+  background:#0e182b;color:var(--ink);padding:22px;
+}
+dialog::backdrop{background:rgba(2,6,14,.72)}
+dialog h2{margin:0 0 6px;font-size:24px;letter-spacing:-.02em}
+dialog ul{padding-left:20px;margin:10px 0 14px}
+dialog li{margin-bottom:7px;color:#cbd5e1}
+dialog li b{color:var(--ink)}
+.close{border:1px solid var(--line2);background:var(--panel2);border-radius:12px;padding:9px 18px;font-weight:700}
+
+/* Responsive */
+@media(max-width:1180px){
+  .ctrl{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tg{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:10px;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:14px 24px}
+}
+@media(max-width:940px){
+  .hint-badge{display:none}
+  .energy-card{width:164px}
+  .ebar-track{height:76px}
+}
+@media(max-width:740px){
+  html,body{height:auto}
+  .app{grid-template-rows:auto auto auto}
+  .bar{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .bar .grp{display:contents}
+  .logo{grid-column:1;justify-self:start}
+  .icons{grid-column:2;grid-row:1}
+  #presets,#orient{grid-column:1/-1;overflow-x:auto}
+  #presets button,#orient button{flex:1}
+  .stage{display:flex;flex-direction:column}
+  .sim-area{height:min(48svh,340px);min-height:260px}
+  .info{position:static;border-radius:0;border:0;border-bottom:1px solid var(--line);justify-content:space-between;gap:8px;padding:8px 12px}
+  .info div+div{padding-left:8px}
+  .info b{font-size:15px}
+  .info small{font-size:10.5px}
+  .energy-card{position:static;width:auto;border-radius:0;border:0;border-top:1px solid var(--line);padding:8px 12px}
+  .ebar-track{height:48px}
+  .play{position:static;transform:none;justify-content:center;border-radius:0;border:0;border-top:1px solid var(--line);width:100%}
+  .timer{position:static;width:auto;border-radius:0;border:0;border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px}
+  .timer .tdisp{margin:0;font-size:17px}
+  .tbtn{grid-template-columns:40px 40px}
+  .ctrl{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:12px 14px}
+  .grav-box{grid-column:1/-1}
+  .tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+}
+@media(max-width:420px){
+  .seg button{padding:7px 9px;font-size:12.5px}
+}
+@media(prefers-reduced-motion:reduce){.sw,.sw::after,.ebar-fill{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Top Bar -->
+  <div class="bar">
+    <div class="grp">
+      <div class="pill logo">
+        <i>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v3l-4 2.5 8 3.5-8 3.5 8 3.5-4 2v2"/>
+          </svg>
+        </i>
+        <b>Spring<span>Lab</span></b>
+      </div>
+      <div class="pill seg" id="presets" aria-label="Pilih contoh percobaan">
+        <button data-p="stiff">Kaku &amp; Ringan</button>
+        <button data-p="soft">Lunak &amp; Berat</button>
+        <button data-p="sec1">Periode 1 s</button>
+        <button data-p="damped" class="on">Teredam</button>
+      </div>
+    </div>
+    <div class="grp">
+      <div class="pill seg" id="orient" aria-label="Arah pegas">
+        <button data-o="vert" class="on">Vertikal</button>
+        <button data-o="horiz">Horizontal</button>
+      </div>
+      <div class="pill icons">
+        <button class="ib" id="resetAll" title="Atur ulang semua" aria-label="Atur ulang semua">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg>
+        </button>
+        <button class="ib" id="snd" title="Bunyi detak melewati titik setimbang" aria-label="Bunyi detak">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6"/></svg>
+        </button>
+        <button class="ib" id="helpB" title="Panduan belajar" aria-label="Panduan belajar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Stage -->
+  <div class="stage" id="stage">
+    <div class="sim-area" id="simArea">
+      <canvas id="cv"></canvas>
+
+      <div class="info">
+        <div><small>Simpangan (x)</small><b class="mono" id="iPos" style="color:var(--blue)">35,0</b><em>cm</em></div>
+        <div><small>Waktu (t)</small><b class="mono" id="iTime" style="color:var(--violet)">0,00</b><em>s</em></div>
+        <div><small>Periode (T)</small><b class="mono" id="iPeriod" style="color:var(--green)">1,78</b><em>s</em></div>
+        <div><small>Gaya pulih (F)</small><b class="mono" id="iForce" style="color:var(--amber)">-8,8</b><em>N</em></div>
+      </div>
+
+      <div class="hint-badge" id="hintBadge">Seret balok naik-turun untuk menarik pegas</div>
+
+      <div class="energy-card" id="energyCard">
+        <div class="energy-head">
+          <small>Energi (J)</small>
+          <span class="mono" id="eTot">1,5 J</span>
+        </div>
+        <div class="ebars">
+          <div class="ecol">
+            <div class="ebar-track"><div class="ebar-fill" id="barKE" style="background:linear-gradient(180deg,#fb7185,#e11d48)"></div></div>
+            <small>EK</small>
+            <output class="mono" id="valKE">0,00</output>
+          </div>
+          <div class="ecol">
+            <div class="ebar-track"><div class="ebar-fill" id="barPE" style="background:linear-gradient(180deg,#38bdf8,#0284c7)"></div></div>
+            <small>EP</small>
+            <output class="mono" id="valPE">1,53</output>
+          </div>
+          <div class="ecol">
+            <div class="ebar-track"><div class="ebar-fill" id="barHeat" style="background:linear-gradient(180deg,#f59e0b,#d97706)"></div></div>
+            <small>Panas</small>
+            <output class="mono" id="valHeat">0,00</output>
+          </div>
+        </div>
+      </div>
+
+      <div class="play">
+        <button class="rb" id="releaseBtn" title="Lepas ulang dari simpangan awal (R)" aria-label="Lepas ulang">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg>
+        </button>
+        <button class="rb main" id="pp" aria-label="Jeda"></button>
+        <button class="rb" id="stepB" title="Maju satu langkah" aria-label="Maju satu langkah">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5l10 7-10 7zM17 5h3v14h-3z"/></svg>
+        </button>
+        <span class="sep"></span>
+        <div class="seg" id="speed">
+          <button data-v="1" class="on">Normal</button>
+          <button data-v="0.25">Lambat</button>
+        </div>
+      </div>
+
+      <div class="timer" id="timerBox">
+        <small>Timer</small>
+        <div class="tdisp mono" id="tdisp">00:00<span>.00</span></div>
+        <div class="tbtn">
+          <button id="tRe" title="Reset timer" aria-label="Ulang timer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg>
+          </button>
+          <button class="go" id="tGo" aria-label="Mulai timer"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Displacement vs Time Graph -->
+    <div class="graph-wrap" id="graphWrap">
+      <div class="graph-head">
+        <b>Grafik Simpangan vs Waktu</b>
+        <span>10 detik terakhir</span>
+      </div>
+      <div class="graph-box" id="graphBox">
+        <canvas id="gcv"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Control Strip -->
+  <div class="ctrl" id="ctrl">
+    <div class="grav-box" id="gravBox">
+      <label for="gravSel">Gravitasi</label>
+      <select id="gravSel">
+        <option value="9.81" selected>Bumi (9,81 m/s²)</option>
+        <option value="1.62">Bulan (1,62 m/s²)</option>
+        <option value="3.72">Mars (3,72 m/s²)</option>
+        <option value="8.87">Venus (8,87 m/s²)</option>
+        <option value="24.79">Jupiter (24,79 m/s²)</option>
+      </select>
+      <div class="grav-note" id="gravNote">ΔL₀ = 78,5 cm (hanya geser titik setimbang)</div>
+    </div>
+    <div class="tg">
+      <label>Grafik simpangan<input type="checkbox" id="tGraph" checked><span class="sw"></span></label>
+      <label>Kartu energi<input type="checkbox" id="tEnergy" checked><span class="sw"></span></label>
+      <label>Vektor gaya<input type="checkbox" id="tVec" checked><span class="sw"></span></label>
+      <label>Timer<input type="checkbox" id="tTimer" checked><span class="sw"></span></label>
+    </div>
+  </div>
+</div>
+
+<!-- Help Dialog -->
+<dialog id="help">
+  <h2>Panduan SpringLab</h2>
+  <p style="color:var(--mute);margin:0">Eksperimen Hukum Hooke dan gerak harmonik sederhana pada sistem massa-pegas.</p>
+  <ul>
+    <li><b>Seret balok langsung:</b> tarik beban menjauhi titik setimbang lalu lepaskan untuk memulai osilasi.</li>
+    <li><b>Bandingkan dengan bandul:</b> pada pegas, <b>massa (m)</b> mengubah periode ($T = 2\pi\sqrt{m/k}$), sedangkan <b>gravitasi (g)</b> tidak mengubah periode!</li>
+    <li><b>Konstanta pegas (k):</b> makin kaku pegas, makin besar gaya pemulih ($F = -kx$) dan makin cepat ayunannya.</li>
+    <li><b>Mode Vertikal vs Horizontal:</b> di mode vertikal, gravitasi menggeser posisi setimbang sebesar $\Delta L_0 = mg/k$ tanpa memengaruhi cepat-lambat getaran.</li>
+    <li><b>Redaman:</b> energi mekanik (EK + EP) perlahan berkurang dan berubah menjadi <b>Panas</b>.</li>
+    <li><b>Ukur periode manual:</b> tekan mulai pada <b>Timer</b> tepat di simpangan terjauh, hitung 5 getaran penuh, lalu bagi waktunya dengan 5.</li>
+  </ul>
+  <p style="color:var(--mute);font-size:13.5px;margin:0 0 14px">Pintasan papan ketik: <b>Spasi</b> untuk jeda/lanjut, <b>R</b> untuk lepas ulang.</p>
+  <form method="dialog" style="text-align:right"><button class="close">Mengerti</button></form>
+</dialog>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const fmt = (x, d) => Number(x).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const TAU = Math.PI * 2;
+
+  const PRESETS = {
+    stiff:  { k: 60.0, m: 1.0, A: 0.25, d: 0.00, g: 9.81 },
+    soft:   { k: 15.0, m: 3.0, A: 0.30, d: 0.00, g: 9.81 },
+    sec1:   { k: 39.5, m: 1.0, A: 0.25, d: 0.00, g: 9.81 },
+    damped: { k: 25.0, m: 2.0, A: 0.35, d: 0.18, g: 9.81 }
+  };
+
+  const DEF = {
+    ...PRESETS.damped,
+    orient: 'vert',
+    speed: 1,
+    playing: true,
+    showGraph: true,
+    showEnergy: true,
+    showVec: true,
+    showTimer: true,
+    sound: false
+  };
+
+  let st = { ...DEF };
+
+  // Physics state (displacement x in meters from equilibrium, positive = down/right)
+  let x = st.A;
+  let v = 0;
+  let tSim = 0;
+  let Eref = 1;
+  let prevX = x;
+
+  // Timer
+  let timerT = 0;
+  let timerRun = false;
+
+  // History for 10s waveform
+  const HIST_SEC = 10;
+  let hist = [];
+
+  // Audio tick
+  let ac = null;
+  function tick(prime) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      if (prime) return;
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.frequency.value = 720;
+      g.gain.setValueAtTime(0.08, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.06);
+      o.connect(g).connect(ac.destination);
+      o.start();
+      o.stop(ac.currentTime + 0.07);
+    } catch (e) {}
+  }
+
+  const calcPeriod = () => TAU * Math.sqrt(st.m / st.k);
+  const calcEnergies = () => {
+    const KE = 0.5 * st.m * v * v;
+    const PE = 0.5 * st.k * x * x;
+    const H = st.d > 0 ? Math.max(0, Eref - KE - PE) : 0;
+    return { KE, PE, H };
+  };
+
+  function resetSwing(keepPos = false) {
+    if (!keepPos) x = st.A;
+    v = 0;
+    tSim = 0;
+    prevX = x;
+    Eref = Math.max(1e-6, 0.5 * st.k * x * x);
+    hist = [{ t: 0, cm: x * 100 }];
+    updateReadouts();
+  }
+
+  // Controls
+  const CT = [
+    { k: 'k', n: 'Konstanta pegas (k)', min: 5, max: 100, step: 0.5, dec: 1, u: 'N/m', c: '#818cf8' },
+    { k: 'm', n: 'Massa beban (m)', min: 0.5, max: 10.0, step: 0.1, dec: 1, u: 'kg', c: '#34d399' },
+    { k: 'A', n: 'Simpangan awal', min: 0.05, max: 0.45, step: 0.01, dec: 0, u: 'cm', mult: 100, c: '#38bdf8' },
+    { k: 'd', n: 'Redaman', min: 0.0, max: 0.6, step: 0.01, dec: 2, u: '', c: '#f5a524' }
+  ];
+
+  $('#ctrl').insertAdjacentHTML('afterbegin', CT.map(c => `
+    <div class="sl" id="sl-${c.k}" style="--c:${c.c}">
+      <div class="slh">
+        <span>${c.n}</span>
+        <div class="stp">
+          <button data-k="${c.k}" data-d="-1" aria-label="Kurangi ${c.n}">−</button>
+          <output class="mono" id="o-${c.k}"></output>
+          <button data-k="${c.k}" data-d="1" aria-label="Tambah ${c.n}">+</button>
+        </div>
+      </div>
+      <input type="range" id="r-${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" aria-label="${c.n}">
+    </div>
+  `).join(''));
+
+  function syncCtl() {
+    for (const c of CT) {
+      const r = $('#r-' + c.k);
+      r.value = st[c.k];
+      r.style.setProperty('--p', ((st[c.k] - c.min) / (c.max - c.min) * 100) + '%');
+      const val = c.mult ? st[c.k] * c.mult : st[c.k];
+      $('#o-' + c.k).textContent = fmt(val, c.dec) + (c.u ? ' ' + c.u : '');
+    }
+    const isVert = st.orient === 'vert';
+    $('#gravSel').value = String(st.g);
+    $('#gravBox').classList.toggle('off', !isVert);
+    const stretchCm = (st.m * st.g / st.k) * 100;
+    $('#gravNote').textContent = isVert
+      ? `ΔL₀ = ${fmt(stretchCm, 1)} cm (geser titik setimbang)`
+      : 'Tidak berpengaruh di bidang datar';
+    $('#hintBadge').textContent = isVert
+      ? 'Seret balok naik-turun untuk menarik pegas'
+      : 'Seret balok kiri-kanan untuk menarik pegas';
+
+    $('#graphWrap').hidden = !st.showGraph;
+    $('#energyCard').hidden = !st.showEnergy;
+    $('#timerBox').hidden = !st.showTimer;
+    $('#tGraph').checked = st.showGraph;
+    $('#tEnergy').checked = st.showEnergy;
+    $('#tVec').checked = st.showVec;
+    $('#tTimer').checked = st.showTimer;
+    updateReadouts();
+  }
+
+  function clearPreset() {
+    $$('#presets button').forEach(b => b.classList.remove('on'));
+  }
+
+  for (const c of CT) {
+    $('#r-' + c.k).addEventListener('input', e => {
+      st[c.k] = +e.target.value;
+      clearPreset();
+      if (c.k === 'A') resetSwing(false);
+      else {
+        const { KE, PE } = calcEnergies();
+        Eref = Math.max(KE + PE, 0.5 * st.k * st.A * st.A, 1e-6);
+      }
+      syncCtl();
+    });
+  }
+
+  $('#ctrl').addEventListener('click', e => {
+    const b = e.target.closest('.stp button');
+    if (!b) return;
+    const c = CT.find(x => x.k === b.dataset.k);
+    st[c.k] = Math.min(c.max, Math.max(c.min, +(st[c.k] + c.step * b.dataset.d).toFixed(4)));
+    clearPreset();
+    if (c.k === 'A') resetSwing(false);
+    else {
+      const { KE, PE } = calcEnergies();
+      Eref = Math.max(KE + PE, 0.5 * st.k * st.A * st.A, 1e-6);
+    }
+    syncCtl();
+  });
+
+  $('#gravSel').addEventListener('change', e => {
+    st.g = +e.target.value;
+    clearPreset();
+    syncCtl();
+  });
+
+  $('#presets').addEventListener('click', e => {
+    const b = e.target.closest('button[data-p]');
+    if (!b) return;
+    Object.assign(st, PRESETS[b.dataset.p]);
+    $$('#presets button').forEach(x => x.classList.toggle('on', x === b));
+    resetSwing(false);
+    setPlay(true);
+    syncCtl();
+    resizeAll();
+  });
+
+  $('#orient').addEventListener('click', e => {
+    const b = e.target.closest('button[data-o]');
+    if (!b) return;
+    st.orient = b.dataset.o;
+    $$('#orient button').forEach(x => x.classList.toggle('on', x === b));
+    syncCtl();
+    resizeAll();
+  });
+
+  $('#speed').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    st.speed = +b.dataset.v;
+    $$('#speed button').forEach(x => x.classList.toggle('on', x === b));
+  });
+
+  $('#tGraph').onchange = e => { st.showGraph = e.target.checked; syncCtl(); resizeAll(); };
+  $('#tEnergy').onchange = e => { st.showEnergy = e.target.checked; syncCtl(); };
+  $('#tVec').onchange = e => { st.showVec = e.target.checked; };
+  $('#tTimer').onchange = e => { st.showTimer = e.target.checked; syncCtl(); };
+
+  const PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>';
+  const PAUSE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+  function setPlay(p) {
+    st.playing = p;
+    $('#pp').innerHTML = p ? PAUSE : PLAY;
+    $('#pp').setAttribute('aria-label', p ? 'Jeda' : 'Jalankan');
+  }
+  $('#pp').onclick = () => setPlay(!st.playing);
+  $('#releaseBtn').onclick = () => { resetSwing(false); setPlay(true); };
+  $('#stepB').onclick = () => {
+    setPlay(false);
+    for (let i = 0; i < 4; i++) stepRK4(1 / 240);
+    updateReadouts();
+  };
+
+  function setTimerBtn() {
+    $('#tGo').innerHTML = timerRun ? PAUSE : PLAY;
+    $('#tGo').setAttribute('aria-label', timerRun ? 'Hentikan timer' : 'Mulai timer');
+    $('#timerBox').style.setProperty('--tc', timerRun ? '#34d399' : '#64748b');
+  }
+  $('#tGo').onclick = () => { timerRun = !timerRun; setTimerBtn(); };
+  $('#tRe').onclick = () => { timerT = 0; renderTimer(); };
+
+  $('#snd').onclick = () => {
+    st.sound = !st.sound;
+    $('#snd').classList.toggle('on', st.sound);
+    if (st.sound) tick(true);
+  };
+  $('#helpB').onclick = () => {
+    try { $('#help').showModal(); } catch (e) { $('#help').setAttribute('open', ''); }
+  };
+  $('#resetAll').onclick = () => {
+    st = { ...DEF };
+    $$('#presets button').forEach(b => b.classList.toggle('on', b.dataset.p === 'damped'));
+    $$('#orient button').forEach(b => b.classList.toggle('on', b.dataset.o === 'vert'));
+    $$('#speed button').forEach(b => b.classList.toggle('on', b.dataset.v === '1'));
+    $('#snd').classList.remove('on');
+    timerT = 0; timerRun = false; setTimerBtn();
+    resetSwing(false);
+    setPlay(true);
+    syncCtl();
+    resizeAll();
+  };
+
+  document.addEventListener('keydown', e => {
+    if (/^(INPUT|SELECT|BUTTON)$/.test(e.target.tagName) && e.code === 'Space') return;
+    if (e.code === 'Space') { e.preventDefault(); setPlay(!st.playing); }
+    if (e.key === 'r' || e.key === 'R') { resetSwing(false); setPlay(true); }
+  });
+
+  // RK4 integration for damped mass-spring oscillator
+  const accel = (pos, vel) => -(st.k / st.m) * pos - st.d * vel;
+
+  function stepRK4(dt) {
+    const k1x = v, k1v = accel(x, v);
+    const k2x = v + 0.5 * dt * k1v, k2v = accel(x + 0.5 * dt * k1x, v + 0.5 * dt * k1v);
+    const k3x = v + 0.5 * dt * k2v, k3v = accel(x + 0.5 * dt * k2x, v + 0.5 * dt * k2v);
+    const k4x = v + dt * k3v, k4v = accel(x + dt * k3x, v + dt * k3v);
+
+    prevX = x;
+    x += (dt / 6) * (k1x + 2 * k2x + 2 * k3x + k4x);
+    v += (dt / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
+    tSim += dt;
+    if (timerRun) timerT += dt;
+
+    if (st.sound && ((prevX < 0 && x >= 0) || (prevX > 0 && x <= 0)) && Math.abs(v) > 0.05) {
+      tick(false);
+    }
+
+    if (!hist.length || tSim - hist[hist.length - 1].t >= 0.03) {
+      hist.push({ t: tSim, cm: x * 100 });
+      const cutoff = tSim - HIST_SEC;
+      while (hist.length > 2 && hist[0].t < cutoff) hist.shift();
+    }
+  }
+
+  function updateReadouts() {
+    const { KE, PE, H } = calcEnergies();
+    const T = calcPeriod();
+    const F = -st.k * x;
+    $('#iPos').textContent = fmt(x * 100, 1);
+    $('#iTime').textContent = fmt(tSim, 2);
+    $('#iPeriod').textContent = fmt(T, 2);
+    $('#iForce').textContent = (F > 0.05 ? '+' : '') + fmt(F, 1);
+
+    const scale = Math.max(Eref, KE + PE + H, 1e-6);
+    $('#eTot').textContent = fmt(scale, 2) + ' J';
+    $('#barKE').style.height = Math.min(100, (KE / scale) * 100).toFixed(1) + '%';
+    $('#barPE').style.height = Math.min(100, (PE / scale) * 100).toFixed(1) + '%';
+    $('#barHeat').style.height = Math.min(100, (H / scale) * 100).toFixed(1) + '%';
+    $('#valKE').textContent = fmt(KE, 2);
+    $('#valPE').textContent = fmt(PE, 2);
+    $('#valHeat').textContent = fmt(H, 2);
+  }
+
+  function renderTimer() {
+    const m = Math.floor(timerT / 60);
+    const s = Math.floor(timerT % 60);
+    const cs = Math.floor((timerT * 100) % 100);
+    $('#tdisp').innerHTML = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + '<span>.' + String(cs).padStart(2, '0') + '</span>';
+  }
+
+  // Canvas rendering
+  const cv = $('#cv'), ctx = cv.getContext('2d');
+  const gcv = $('#gcv'), gctx = gcv.getContext('2d');
+  let W = 800, H = 360, dpr = 1, GW = 800, GH = 94;
+  let geom = { cx: 400, eqPos: 190, ppm: 240, bx: 400, by: 190, bw: 72, bh: 54 };
+
+  function resizeAll() {
+    const r = $('#simArea').getBoundingClientRect();
+    W = Math.max(260, r.width);
+    H = Math.max(220, r.height);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+
+    if (st.showGraph) {
+      const gr = $('#graphBox').getBoundingClientRect();
+      GW = Math.max(200, gr.width);
+      GH = Math.max(60, gr.height);
+      gcv.width = Math.round(GW * dpr);
+      gcv.height = Math.round(GH * dpr);
+    }
+  }
+  const ro = new ResizeObserver(resizeAll);
+  ro.observe($('#stage'));
+
+  function drawCoil(x1, y1, x2, y2, coils, amp, strokeW) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 12) return;
+    const ux = dx / len, uy = dy / len;
+    const nx = -uy, ny = ux;
+    const lead = Math.min(18, len * 0.12);
+    const body = len - lead * 2;
+
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = dragging ? '#38bdf8' : '#cbd5e1';
+    ctx.lineWidth = strokeW;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 + ux * lead, y1 + uy * lead);
+    const steps = coils * 2;
+    for (let i = 1; i < steps; i++) {
+      const t = lead + (i / steps) * body;
+      const side = (i % 2 === 1 ? 1 : -1) * amp;
+      ctx.lineTo(x1 + ux * t + nx * side, y1 + uy * t + ny * side);
+    }
+    ctx.lineTo(x1 + ux * (lead + body), y1 + uy * (lead + body));
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  function drawArrow(x1, y1, x2, y2, color, label, lxOff = 0, lyOff = 0) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 6) return;
+    const ang = Math.atan2(dy, dx);
+    const head = Math.min(11, len * 0.35);
+
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - head * Math.cos(ang - 0.48), y2 - head * Math.sin(ang - 0.48));
+    ctx.lineTo(x2 - head * Math.cos(ang + 0.48), y2 - head * Math.sin(ang + 0.48));
+    ctx.closePath();
+    ctx.fill();
+
+    if (label) {
+      ctx.font = '700 11.5px "JetBrains Mono",monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x2 + lxOff, y2 + lyOff);
+    }
+  }
+
+  function drawSpringSim() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const kNorm = (st.k - 5) / 95;
+    const strokeW = 2.6 + kNorm * 2.8;
+    const sizeScale = 0.85 + Math.sqrt(st.m) * 0.16;
+    const bw = 62 * sizeScale;
+    const bh = 46 * sizeScale;
+
+    if (st.orient === 'vert') {
+      const cx = W < 640 ? W * 0.5 : W * 0.48;
+      const anchorY = 58;
+      const botReserve = W < 640 ? 34 : 88;
+      const eqY = anchorY + (H - anchorY - botReserve) * 0.5;
+      const ppm = Math.max(100, Math.min(280, (H - anchorY - botReserve) * 0.42 / 0.45));
+      const bobCY = eqY + x * ppm;
+      const springEndY = bobCY - bh / 2;
+
+      geom = { cx, eqPos: eqY, ppm, bx: cx, by: bobCY, bw, bh };
+
+      // Equilibrium dashed line
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = 'rgba(52,211,153,.42)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 115, eqY);
+      ctx.lineTo(cx + 115, eqY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.font = '600 11px "Plus Jakarta Sans",sans-serif';
+      ctx.fillStyle = 'rgba(52,211,153,.88)';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Setimbang (0)', cx - 122, eqY);
+
+      // Vertical ruler scale beside spring
+      const rx = cx + 108;
+      ctx.strokeStyle = 'rgba(148,163,184,.22)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(rx, eqY - 0.4 * ppm);
+      ctx.lineTo(rx, eqY + 0.4 * ppm);
+      for (let cm = -40; cm <= 40; cm += 10) {
+        const ty = eqY + (cm / 100) * ppm;
+        ctx.moveTo(rx - 5, ty);
+        ctx.lineTo(rx + 5, ty);
+      }
+      ctx.stroke();
+      ctx.font = '600 10px "JetBrains Mono",monospace';
+      ctx.fillStyle = 'rgba(154,171,195,.7)';
+      ctx.textAlign = 'left';
+      for (let cm = -40; cm <= 40; cm += 20) {
+        ctx.fillText((cm > 0 ? '+' : '') + cm, rx + 9, eqY + (cm / 100) * ppm);
+      }
+
+      // Ceiling mount
+      const mw = 110, mh = 12;
+      const mg = ctx.createLinearGradient(0, anchorY - mh, 0, anchorY);
+      mg.addColorStop(0, '#94a3b8'); mg.addColorStop(1, '#475569');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(cx - mw / 2, anchorY - mh, mw, mh, 5);
+      else ctx.rect(cx - mw / 2, anchorY - mh, mw, mh);
+      ctx.fill();
+
+      // Coil spring
+      const amp = Math.max(11, 22 - Math.max(0, (bobCY - eqY) / ppm) * 14);
+      drawCoil(cx, anchorY, cx, Math.max(anchorY + 24, springEndY), 10, amp, strokeW);
+
+      // Mass block
+      ctx.save();
+      ctx.shadowColor = 'rgba(52,211,153,.35)';
+      ctx.shadowBlur = dragging ? 24 : 16;
+      const bg = ctx.createLinearGradient(cx - bw / 2, bobCY - bh / 2, cx + bw / 2, bobCY + bh / 2);
+      bg.addColorStop(0, '#6ee7b7');
+      bg.addColorStop(0.45, '#10b981');
+      bg.addColorStop(1, '#065f46');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(cx - bw / 2, bobCY - bh / 2, bw, bh, 12);
+      else ctx.rect(cx - bw / 2, bobCY - bh / 2, bw, bh);
+      ctx.fill();
+      ctx.restore();
+
+      if (dragging || hoverBob) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(cx - bw / 2 - 5, bobCY - bh / 2 - 5, bw + 10, bh + 10, 15);
+        else ctx.rect(cx - bw / 2 - 5, bobCY - bh / 2 - 5, bw + 10, bh + 10);
+        ctx.stroke();
+      }
+
+      // Label inside block
+      ctx.font = '700 13px "JetBrains Mono",monospace';
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fmt(st.m, 1) + ' kg', cx, bobCY);
+
+      // Restoring force vector F = -kx
+      if (st.showVec) {
+        const F = -st.k * x;
+        const vecLen = Math.max(-92, Math.min(92, F * 4.2));
+        if (Math.abs(vecLen) > 5) {
+          drawArrow(cx - bw / 2 - 18, bobCY, cx - bw / 2 - 18, bobCY + vecLen, '#f5a524', 'F=' + fmt(Math.abs(F), 1) + 'N', -40, vecLen > 0 ? 4 : -4);
+        }
+      }
+    } else {
+      // Horizontal mode
+      const trackY = H * 0.54;
+      const wallX = Math.max(48, W * 0.14);
+      const eqX = W < 640 ? W * 0.55 : W * 0.48;
+      const ppm = Math.max(120, Math.min(340, (W * 0.28) / 0.45));
+      const bobCX = eqX + x * ppm;
+      const springEndX = bobCX - bw / 2;
+
+      geom = { cx: trackY, eqPos: eqX, ppm, bx: bobCX, by: trackY - bh / 2, bw, bh };
+
+      // Floor track
+      ctx.strokeStyle = 'rgba(148,163,184,.45)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(wallX, trackY);
+      ctx.lineTo(Math.min(W - 40, eqX + 0.55 * ppm + 60), trackY);
+      ctx.stroke();
+
+      // Wall
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(wallX - 14, trackY - 96, 14, 98, 4);
+      else ctx.rect(wallX - 14, trackY - 96, 14, 98);
+      ctx.fill();
+
+      // Equilibrium dashed line
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = 'rgba(52,211,153,.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(eqX, trackY - 108);
+      ctx.lineTo(eqX, trackY + 26);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.font = '600 11px "Plus Jakarta Sans",sans-serif';
+      ctx.fillStyle = 'rgba(52,211,153,.88)';
+      ctx.textAlign = 'center';
+      ctx.fillText('Setimbang (0)', eqX, trackY + 40);
+
+      // Coil spring
+      const amp = Math.max(11, 20 - Math.max(0, (bobCX - eqX) / ppm) * 12);
+      drawCoil(wallX, trackY - bh / 2, Math.max(wallX + 26, springEndX), trackY - bh / 2, 10, amp, strokeW);
+
+      // Block
+      const byTop = trackY - bh;
+      ctx.save();
+      ctx.shadowColor = 'rgba(52,211,153,.35)';
+      ctx.shadowBlur = dragging ? 24 : 16;
+      const bg = ctx.createLinearGradient(bobCX - bw / 2, byTop, bobCX + bw / 2, trackY);
+      bg.addColorStop(0, '#6ee7b7');
+      bg.addColorStop(0.45, '#10b981');
+      bg.addColorStop(1, '#065f46');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bobCX - bw / 2, byTop, bw, bh, 12);
+      else ctx.rect(bobCX - bw / 2, byTop, bw, bh);
+      ctx.fill();
+      ctx.restore();
+
+      if (dragging || hoverBob) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bobCX - bw / 2 - 5, byTop - 5, bw + 10, bh + 10, 15);
+        else ctx.rect(bobCX - bw / 2 - 5, byTop - 5, bw + 10, bh + 10);
+        ctx.stroke();
+      }
+
+      ctx.font = '700 13px "JetBrains Mono",monospace';
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fmt(st.m, 1) + ' kg', bobCX, byTop + bh / 2);
+
+      // Restoring force vector F = -kx
+      if (st.showVec) {
+        const F = -st.k * x;
+        const vecLen = Math.max(-96, Math.min(96, F * 4.4));
+        if (Math.abs(vecLen) > 5) {
+          drawArrow(bobCX, byTop - 18, bobCX + vecLen, byTop - 18, '#f5a524', 'F=' + fmt(Math.abs(F), 1) + 'N', 0, -16);
+        }
+      }
+    }
+  }
+
+  function drawGraph() {
+    if (!st.showGraph) return;
+    gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gctx.clearRect(0, 0, GW, GH);
+
+    const padL = 40, padR = 12, padT = 8, padB = 16;
+    const pw = GW - padL - padR;
+    const ph = GH - padT - padB;
+    const maxCm = Math.max(15, Math.ceil((st.A * 100) / 10) * 10);
+    const tEnd = Math.max(HIST_SEC, tSim);
+    const tStart = tEnd - HIST_SEC;
+
+    gctx.strokeStyle = 'rgba(148,163,184,.16)';
+    gctx.lineWidth = 1;
+    gctx.beginPath();
+    gctx.moveTo(padL, padT); gctx.lineTo(GW - padR, padT);
+    gctx.moveTo(padL, padT + ph); gctx.lineTo(GW - padR, padT + ph);
+    gctx.stroke();
+
+    const yZero = padT + ph / 2;
+    gctx.setLineDash([4, 4]);
+    gctx.strokeStyle = 'rgba(148,163,184,.35)';
+    gctx.beginPath();
+    gctx.moveTo(padL, yZero); gctx.lineTo(GW - padR, yZero);
+    gctx.stroke();
+    gctx.setLineDash([]);
+
+    gctx.font = '600 10px "JetBrains Mono",monospace';
+    gctx.fillStyle = '#9aabc3';
+    gctx.textAlign = 'right';
+    gctx.textBaseline = 'middle';
+    gctx.fillText('+' + maxCm, padL - 6, padT + 4);
+    gctx.fillText('0 cm', padL - 6, yZero);
+    gctx.fillText('-' + maxCm, padL - 6, padT + ph - 4);
+
+    if (hist.length > 1) {
+      gctx.strokeStyle = '#38bdf8';
+      gctx.lineWidth = 2.4;
+      gctx.lineJoin = 'round';
+      gctx.beginPath();
+      let started = false;
+      for (const pt of hist) {
+        if (pt.t < tStart - 0.1) continue;
+        const px = padL + ((pt.t - tStart) / HIST_SEC) * pw;
+        const py = yZero - (pt.cm / maxCm) * (ph / 2 - 4);
+        if (!started) { gctx.moveTo(px, py); started = true; }
+        else gctx.lineTo(px, py);
+      }
+      gctx.stroke();
+    }
+
+    gctx.textAlign = 'center';
+    gctx.textBaseline = 'top';
+    gctx.fillStyle = 'rgba(154,171,195,.75)';
+    gctx.fillText(fmt(tStart, 0) + ' s', padL + 10, padT + ph + 3);
+    gctx.fillText(fmt(tEnd, 0) + ' s', GW - padR - 14, padT + ph + 3);
+  }
+
+  // Dragging
+  let dragging = false, hoverBob = false;
+  const getPos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const inBob = (px, py) => Math.abs(px - geom.bx) <= geom.bw / 2 + 12 && Math.abs(py - geom.by) <= geom.bh / 2 + 12;
+
+  cv.addEventListener('pointerdown', e => {
+    const [px, py] = getPos(e);
+    if (inBob(px, py)) {
+      dragging = true;
+      cv.setPointerCapture(e.pointerId);
+      cv.style.cursor = 'grabbing';
+      v = 0;
+      clearPreset();
+    }
+  });
+
+  cv.addEventListener('pointermove', e => {
+    const [px, py] = getPos(e);
+    if (dragging) {
+      const raw = st.orient === 'vert' ? (py - geom.eqPos) / geom.ppm : (px - geom.eqPos) / geom.ppm;
+      x = Math.max(-0.45, Math.min(0.45, raw));
+      v = 0;
+      st.A = Math.max(0.05, Math.min(0.45, +Math.abs(x).toFixed(2)));
+      Eref = Math.max(1e-6, 0.5 * st.k * x * x);
+      syncCtl();
+    } else {
+      hoverBob = inBob(px, py);
+      cv.style.cursor = hoverBob ? 'grab' : 'default';
+    }
+  });
+
+  function stopDrag() {
+    if (!dragging) return;
+    dragging = false;
+    cv.style.cursor = 'default';
+    tSim = 0; prevX = x;
+    hist = [{ t: 0, cm: x * 100 }];
+    Eref = Math.max(1e-6, 0.5 * st.k * x * x);
+    setPlay(true);
+  }
+  cv.addEventListener('pointerup', stopDrag);
+  cv.addEventListener('pointercancel', stopDrag);
+
+  // Main loop
+  let last = performance.now(), acc = 0;
+  const SUB_DT = 1 / 240;
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    if (st.playing && !dragging) {
+      acc += dt * st.speed;
+      let steps = 0;
+      while (acc >= SUB_DT && steps < 48) {
+        stepRK4(SUB_DT);
+        acc -= SUB_DT;
+        steps++;
+      }
+      if (steps >= 48) acc = 0;
+    }
+
+    drawSpringSim();
+    drawGraph();
+    updateReadouts();
+    renderTimer();
+    requestAnimationFrame(frame);
+  }
+
+  // Init
+  resetSwing(false);
+  setPlay(true);
+  setTimerBtn();
+  syncCtl();
+  resizeAll();
+  for (let i = 0; i < 160; i++) stepRK4(SUB_DT);
+  updateReadouts();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
