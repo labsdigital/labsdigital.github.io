@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Simulasi Pembentuk Atom</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter untuk keterbacaan optimal di PC, IFP, dan HP -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            touch-action: none; /* Mencegah scroll/zoom saat drag di IFP & HP */
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            background-color: #f8fafc;
+        }
+
+        /* Animasi halus untuk elektron berputar di lintasan */
+        @keyframes spin-slow {
+            from { transform: translate(-50%, -50%) rotate(0deg); }
+            to { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+        @keyframes spin-reverse {
+            from { transform: translate(-50%, -50%) rotate(360deg); }
+            to { transform: translate(-50%, -50%) rotate(0deg); }
+        }
+
+        .orbit-ring {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            border: 2px dashed #cbd5e1;
+            border-radius: 9999px;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .orbit-1 { width: 150px; height: 150px; animation: spin-slow 10s linear infinite; }
+        .orbit-2 { width: 250px; height: 250px; animation: spin-reverse 18s linear infinite; }
+        .orbit-3 { width: 350px; height: 350px; animation: spin-slow 26s linear infinite; }
+
+        /* Ukuran partikel yang proporsional */
+        .particle-proton {
+            background: radial-gradient(circle at 30% 30%, #fda4af, #f43f5e);
+            box-shadow: 0 3px 8px rgba(244, 63, 94, 0.4);
+        }
+        .particle-neutron {
+            background: radial-gradient(circle at 30% 30%, #86efac, #22c55e);
+            box-shadow: 0 3px 8px rgba(34, 197, 94, 0.4);
+        }
+        .particle-electron {
+            background: radial-gradient(circle at 30% 30%, #93c5fd, #3b82f6);
+            box-shadow: 0 2px 6px rgba(59, 130, 246, 0.5);
+        }
+
+        /* Drag Ghost saat partikel ditarik */
+        #drag-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            display: none;
+        }
+
+        /* Responsif untuk layar HP */
+        @media (max-width: 640px) {
+            .orbit-1 { width: 110px; height: 110px; }
+            .orbit-2 { width: 180px; height: 180px; }
+            .orbit-3 { width: 250px; height: 250px; }
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col md:flex-row bg-slate-50 text-slate-800">
+
+    <!-- Panel Kiri (Di HP menjadi Panel Bawah): Wadah Partikel -->
+    <aside class="order-2 md:order-1 w-full md:w-56 lg:w-64 bg-white border-t md:border-t-0 md:border-r border-slate-200 flex md:flex-col justify-around md:justify-center items-center p-3 md:p-5 gap-3 md:gap-6 z-20 shadow-sm">
+        
+        <!-- Proton -->
+        <div class="flex flex-col items-center gap-1 md:gap-2 w-full">
+            <div 
+                class="source-particle w-14 h-14 md:w-20 md:h-20 rounded-full particle-proton cursor-grab active:cursor-grabbing flex items-center justify-center text-white font-bold text-xl md:text-2xl transition-transform hover:scale-105 active:scale-95"
+                data-type="proton"
+                title="Tarik atau ketuk untuk menambah Proton">
+                +
+            </div>
+            <div class="text-center">
+                <div class="text-xs md:text-sm font-bold text-slate-700">Proton</div>
+                <div class="flex items-center justify-center gap-2 mt-1">
+                    <button onclick="removeParticle('proton')" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-bold text-sm flex items-center justify-center transition-colors">−</button>
+                    <span id="count-proton" class="text-xs md:text-sm font-extrabold w-5 text-center text-rose-600">0</span>
+                    <button onclick="addParticle('proton')" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-bold text-sm flex items-center justify-center transition-colors">+</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Neutron -->
+        <div class="flex flex-col items-center gap-1 md:gap-2 w-full">
+            <div 
+                class="source-particle w-14 h-14 md:w-20 md:h-20 rounded-full particle-neutron cursor-grab active:cursor-grabbing flex items-center justify-center text-white font-bold text-xl md:text-2xl transition-transform hover:scale-105 active:scale-95"
+                data-type="neutron"
+                title="Tarik atau ketuk untuk menambah Neutron">
+                0
+            </div>
+            <div class="text-center">
+                <div class="text-xs md:text-sm font-bold text-slate-700">Neutron</div>
+                <div class="flex items-center justify-center gap-2 mt-1">
+                    <button onclick="removeParticle('neutron')" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-600 font-bold text-sm flex items-center justify-center transition-colors">−</button>
+                    <span id="count-neutron" class="text-xs md:text-sm font-extrabold w-5 text-center text-emerald-600">0</span>
+                    <button onclick="addParticle('neutron')" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-600 font-bold text-sm flex items-center justify-center transition-colors">+</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Elektron -->
+        <div class="flex flex-col items-center gap-1 md:gap-2 w-full">
+            <div 
+                class="source-particle w-10 h-10 md:w-12 md:h-12 my-2 md:my-4 rounded-full particle-electron cursor-grab active:cursor-grabbing flex items-center justify-center text-white font-bold text-lg md:text-xl transition-transform hover:scale-110 active:scale-95"
+                data-type="electron"
+                title="Tarik atau ketuk untuk menambah Elektron">
+                −
+            </div>
+            <div class="text-center">
+                <div class="text-xs md:text-sm font-bold text-slate-700">Elektron</div>
+                <div class="flex items-center justify-center gap-2 mt-1">
+                    <button onclick="removeParticle('electron')" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-600 font-bold text-sm flex items-center justify-center transition-colors">−</button>
+                    <span id="count-electron" class="text-xs md:text-sm font-extrabold w-5 text-center text-blue-600">0</span>
+                    <button onclick="addParticle('electron')" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-600 font-bold text-sm flex items-center justify-center transition-colors">+</button>
+                </div>
+            </div>
+        </div>
+
+    </aside>
+
+    <!-- Area Utama: Kanvas Simulasi Atom -->
+    <main id="drop-zone" class="order-1 md:order-2 flex-1 relative flex flex-col items-center justify-center overflow-hidden">
+        
+        <!-- Baris Menu Sederhana (Pojok Kanan Atas) -->
+        <div class="absolute top-4 right-4 flex items-center gap-2 z-30">
+            <button onclick="toggleSymbol()" id="btn-symbol" class="px-3 py-2 rounded-xl bg-white border border-slate-200 shadow-sm text-xs md:text-sm font-semibold text-slate-600 hover:bg-slate-50 active:scale-95 transition-all flex items-center gap-1.5" title="Sembunyikan/Tampilkan Simbol Unsur">
+                <span id="symbol-icon">👁</span> <span class="hidden sm:inline">Simbol</span>
+            </button>
+            <button onclick="toggleOrbits()" id="btn-orbit" class="px-3 py-2 rounded-xl bg-white border border-slate-200 shadow-sm text-xs md:text-sm font-semibold text-slate-600 hover:bg-slate-50 active:scale-95 transition-all flex items-center gap-1.5">
+                <span id="orbit-icon">◉</span> <span class="hidden sm:inline">Orbit</span>
+            </button>
+            <button onclick="undoLast()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 shadow-sm text-xs md:text-sm font-semibold text-slate-600 hover:bg-slate-50 active:scale-95 transition-all">
+                ↩ <span class="hidden sm:inline">Batal</span>
+            </button>
+            <button onclick="resetAtom()" class="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white shadow-sm text-xs md:text-sm font-semibold active:scale-95 transition-all">
+                Reset
+            </button>
+        </div>
+
+        <!-- Info Ringkas (Pojok Kiri Atas) -->
+        <div class="absolute top-4 left-4 z-30 pointer-events-none">
+            <div class="text-xs md:text-sm font-bold text-slate-400 uppercase tracking-wider">Simulasi Atom</div>
+            <div id="stability-badge" class="hidden mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
+                Netral
+            </div>
+        </div>
+
+        <!-- Area Tengah Atom (Orbit & Inti) -->
+        <div id="atom-stage" class="relative w-full h-full flex items-center justify-center">
+            
+            <!-- Garis Orbit -->
+            <div id="orbit-1" class="orbit-ring orbit-1 opacity-0"></div>
+            <div id="orbit-2" class="orbit-ring orbit-2 opacity-0"></div>
+            <div id="orbit-3" class="orbit-ring orbit-3 opacity-0"></div>
+
+            <!-- Inti Atom (Proton & Neutron berkumpul di sini) -->
+            <div id="nucleus" class="relative w-32 h-32 flex items-center justify-center z-10 pointer-events-none">
+                <div id="empty-hint" class="text-center text-slate-400 text-sm md:text-base font-medium px-4">
+                    Tarik atau ketuk partikel<br>untuk mulai membuat atom
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Tampilan Simbol Unsur Besar (Seperti di rujukan: He⁺) -->
+        <div id="element-display" class="absolute bottom-6 md:bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-20 transition-all duration-300 opacity-0 scale-95">
+            <div class="flex items-start leading-none">
+                <div class="flex flex-col text-right mr-1.5 mt-1 text-sm md:text-base font-bold text-slate-500">
+                    <span id="mass-number">0</span>
+                    <span id="atomic-number" class="text-rose-500">0</span>
+                </div>
+                <div id="element-symbol" class="text-6xl md:text-7xl font-extrabold text-slate-800 tracking-tight">H</div>
+                <div id="element-charge" class="text-2xl md:text-3xl font-bold text-blue-600 ml-1 mt-1"></div>
+            </div>
+            <div id="element-name" class="text-sm md:text-base font-semibold text-slate-500 mt-1">Hidrogen</div>
+        </div>
+
+    </main>
+
+    <!-- Elemen Bayangan saat Drag & Drop -->
+    <div id="drag-ghost" class="rounded-full"></div>
+
+    <script>
+        // Data Unsur 1 - 18 (Cukup untuk 3 kulit elektron: 2, 8, 8)
+        const ELEMENTS = [
+            { z: 0, symbol: "", name: "" },
+            { z: 1, symbol: "H", name: "Hidrogen" },
+            { z: 2, symbol: "He", name: "Helium" },
+            { z: 3, symbol: "Li", name: "Litium" },
+            { z: 4, symbol: "Be", name: "Berilium" },
+            { z: 5, symbol: "B", name: "Boron" },
+            { z: 6, symbol: "C", name: "Karbon" },
+            { z: 7, symbol: "N", name: "Nitrogen" },
+            { z: 8, symbol: "O", name: "Oksigen" },
+            { z: 9, symbol: "F", name: "Fluorin" },
+            { z: 10, symbol: "Ne", name: "Neon" },
+            { z: 11, symbol: "Na", name: "Natrium" },
+            { z: 12, symbol: "Mg", name: "Magnesium" },
+            { z: 13, symbol: "Al", name: "Aluminium" },
+            { z: 14, symbol: "Si", name: "Silikon" },
+            { z: 15, symbol: "P", name: "Fosfor" },
+            { z: 16, symbol: "S", name: "Belerang" },
+            { z: 17, symbol: "Cl", name: "Klorin" },
+            { z: 18, symbol: "Ar", name: "Argon" }
+        ];
+
+        // Batas Maksimum Partikel agar tampilan tetap rapi
+        const LIMITS = { proton: 18, neutron: 22, electron: 18 };
+
+        // State Aplikasi
+        let state = {
+            proton: 0,
+            neutron: 0,
+            electron: 0,
+            showOrbits: true,
+            showSymbol: true,
+            history: [] // Untuk tombol Batal (Undo)
+        };
+
+        // Posisi acak namun tercluster rapi untuk nukleon (proton/neutron)
+        let nucleonNodes = [];
+
+        // Referensi DOM
+        const nucleusEl = document.getElementById('nucleus');
+        const emptyHintEl = document.getElementById('empty-hint');
+        const elementDisplayEl = document.getElementById('element-display');
+        const stabilityBadge = document.getElementById('stability-badge');
+        const dragGhost = document.getElementById('drag-ghost');
+        const orbitRings = [
+            document.getElementById('orbit-1'),
+            document.getElementById('orbit-2'),
+            document.getElementById('orbit-3')
+        ];
+
+        // Fungsi Menambah Partikel
+        function addParticle(type) {
+            if (state[type] >= LIMITS[type]) return;
+            
+            state[type]++;
+            state.history.push(type);
+
+            if (type === 'proton' || type === 'neutron') {
+                // Hitung posisi melingkar yang rapat di inti (spiral Vogel/Fermat sederhana)
+                const idx = nucleonNodes.length;
+                const angle = idx * 2.39996; // Golden angle
+                const radius = idx === 0 ? 0 : Math.sqrt(idx) * 14;
+                nucleonNodes.push({ type, angle, radius });
+            }
+
+            renderAtom();
+        }
+
+        // Fungsi Mengurangi Partikel
+        function removeParticle(type) {
+            if (state[type] <= 0) return;
+            
+            state[type]--;
+            // Hapus dari history terakhir yang cocok
+            const lastIdx = state.history.lastIndexOf(type);
+            if (lastIdx !== -1) state.history.splice(lastIdx, 1);
+
+            if (type === 'proton' || type === 'neutron') {
+                const nodeIdx = nucleonNodes.map(n => n.type).lastIndexOf(type);
+                if (nodeIdx !== -1) nucleonNodes.splice(nodeIdx, 1);
+                // Rapikan ulang posisi nukleon
+                nucleonNodes.forEach((node, i) => {
+                    node.angle = i * 2.39996;
+                    node.radius = i === 0 ? 0 : Math.sqrt(i) * 14;
+                });
+            }
+
+            renderAtom();
+        }
+
+        // Fungsi Batal (Undo)
+        function undoLast() {
+            if (state.history.length === 0) return;
+            const lastType = state.history.pop();
+            state[lastType]--;
+
+            if (lastType === 'proton' || lastType === 'neutron') {
+                const nodeIdx = nucleonNodes.map(n => n.type).lastIndexOf(lastType);
+                if (nodeIdx !== -1) nucleonNodes.splice(nodeIdx, 1);
+            }
+
+            renderAtom();
+        }
+
+        // Fungsi Reset
+        function resetAtom() {
+            state.proton = 0;
+            state.neutron = 0;
+            state.electron = 0;
+            state.history = [];
+            nucleonNodes = [];
+            renderAtom();
+        }
+
+        // Tampilkan / Sembunyikan Garis Orbit
+        function toggleOrbits() {
+            state.showOrbits = !state.showOrbits;
+            const btn = document.getElementById('btn-orbit');
+            const icon = document.getElementById('orbit-icon');
+            
+            if (state.showOrbits) {
+                btn.classList.remove('opacity-50');
+                icon.textContent = '◉';
+            } else {
+                btn.classList.add('opacity-50');
+                icon.textContent = '○';
+            }
+            renderAtom();
+        }
+
+        // Tampilkan / Sembunyikan Simbol & Muatan Unsur (Untuk Proses Berpikir/Tebakan)
+        function toggleSymbol() {
+            state.showSymbol = !state.showSymbol;
+            const btn = document.getElementById('btn-symbol');
+            const icon = document.getElementById('symbol-icon');
+            
+            if (state.showSymbol) {
+                btn.classList.remove('opacity-50');
+                icon.textContent = '👁';
+            } else {
+                btn.classList.add('opacity-50');
+                icon.textContent = '🙈';
+            }
+            renderAtom();
+        }
+
+        // Render ulang seluruh tampilan atom
+        function renderAtom() {
+            // Update angka penghitung di panel partikel
+            document.getElementById('count-proton').textContent = state.proton;
+            document.getElementById('count-neutron').textContent = state.neutron;
+            document.getElementById('count-electron').textContent = state.electron;
+
+            const totalParticles = state.proton + state.neutron + state.electron;
+
+            // Tampilkan/sembunyikan petunjuk awal
+            if (totalParticles === 0) {
+                emptyHintEl.classList.remove('hidden');
+            } else {
+                emptyHintEl.classList.add('hidden');
+            }
+
+            // 1. Render Inti Atom (Proton & Neutron)
+            // Hapus nukleon lama kecuali emptyHint
+            Array.from(nucleusEl.children).forEach(child => {
+                if (child.id !== 'empty-hint') child.remove();
+            });
+
+            nucleonNodes.forEach(node => {
+                const el = document.createElement('div');
+                const sizeClass = window.innerWidth < 640 ? 'w-8 h-8' : 'w-11 h-11';
+                const x = Math.cos(node.angle) * (window.innerWidth < 640 ? node.radius * 0.72 : node.radius);
+                const y = Math.sin(node.angle) * (window.innerWidth < 640 ? node.radius * 0.72 : node.radius);
+                
+                el.className = `absolute ${sizeClass} rounded-full transition-all duration-300 ${
+                    node.type === 'proton' ? 'particle-proton' : 'particle-neutron'
+                }`;
+                el.style.transform = `translate(${x}px, ${y}px)`;
+                nucleusEl.appendChild(el);
+            });
+
+            // 2. Render Elektron di masing-masing Kulit (2, 8, 8)
+            const shells = [
+                Math.min(state.electron, 2),
+                Math.min(Math.max(state.electron - 2, 0), 8),
+                Math.min(Math.max(state.electron - 10, 0), 8)
+            ];
+
+            orbitRings.forEach((ring, shellIdx) => {
+                ring.innerHTML = ''; // Bersihkan elektron lama
+                const count = shells[shellIdx];
+                
+                // Atur visibilitas garis orbit
+                if (count > 0 || (state.showOrbits && totalParticles > 0 && shellIdx === 0)) {
+                    ring.style.opacity = state.showOrbits ? '1' : '0';
+                    // Jika orbit disembunyikan tapi ada elektron, tetap tampilkan elektronnya
+                    if (!state.showOrbits && count > 0) {
+                        ring.style.opacity = '1';
+                        ring.style.borderColor = 'transparent';
+                    } else {
+                        ring.style.borderColor = '#cbd5e1';
+                    }
+                } else {
+                    ring.style.opacity = '0';
+                }
+
+                // Tempatkan elektron secara simetris di sekeliling lingkaran orbit
+                for (let i = 0; i < count; i++) {
+                    const angleDeg = (360 / count) * i;
+                    const electronEl = document.createElement('div');
+                    const eSize = window.innerWidth < 640 ? 'w-3.5 h-3.5' : 'w-4 h-4';
+                    
+                    electronEl.className = `absolute ${eSize} rounded-full particle-electron`;
+                    // Posisi di tepi lingkaran orbit
+                    electronEl.style.top = '50%';
+                    electronEl.style.left = '50%';
+                    const rad = (angleDeg * Math.PI) / 180;
+                    const xPct = Math.cos(rad) * 50;
+                    const yPct = Math.sin(rad) * 50;
+                    
+                    electronEl.style.left = `calc(50% + ${xPct}%)`;
+                    electronEl.style.top = `calc(50% + ${yPct}%)`;
+                    electronEl.style.transform = 'translate(-50%, -50%)';
+                    ring.appendChild(electronEl);
+                }
+            });
+
+            // 3. Render Simbol & Info Unsur
+            if (state.proton > 0) {
+                const elem = ELEMENTS[state.proton];
+                const mass = state.proton + state.neutron;
+                const charge = state.proton - state.electron;
+
+                document.getElementById('element-symbol').textContent = elem.symbol;
+                document.getElementById('element-name').textContent = elem.name;
+                document.getElementById('mass-number').textContent = mass;
+                document.getElementById('atomic-number').textContent = state.proton;
+
+                let chargeStr = '';
+                if (charge > 0) {
+                    chargeStr = charge === 1 ? '+' : `${charge}+`;
+                } else if (charge < 0) {
+                    chargeStr = charge === -1 ? '−' : `${Math.abs(charge)}−`;
+                }
+                document.getElementById('element-charge').textContent = chargeStr;
+
+                // Badge Muatan
+                stabilityBadge.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-700', 'bg-rose-100', 'text-rose-700', 'bg-blue-100', 'text-blue-700');
+                if (charge === 0) {
+                    stabilityBadge.textContent = 'Atom Netral';
+                    stabilityBadge.classList.add('bg-emerald-100', 'text-emerald-700');
+                } else if (charge > 0) {
+                    stabilityBadge.textContent = 'Ion Positif (Kation)';
+                    stabilityBadge.classList.add('bg-rose-100', 'text-rose-700');
+                } else {
+                    stabilityBadge.textContent = 'Ion Negatif (Anion)';
+                    stabilityBadge.classList.add('bg-blue-100', 'text-blue-700');
+                }
+
+                // Tampilkan atau sembunyikan simbol & badge sesuai tombol toggle
+                if (state.showSymbol) {
+                    elementDisplayEl.classList.remove('opacity-0', 'scale-95');
+                } else {
+                    elementDisplayEl.classList.add('opacity-0', 'scale-95');
+                    stabilityBadge.classList.add('hidden');
+                }
+            } else {
+                elementDisplayEl.classList.add('opacity-0', 'scale-95');
+                stabilityBadge.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // SISTEM DRAG & DROP UNIVERSAL (Mouse + Touch untuk IFP & HP)
+        // ==========================================
+        let activeDragType = null;
+        let dragStartTime = 0;
+        let startX = 0, startY = 0;
+
+        document.querySelectorAll('.source-particle').forEach(el => {
+            el.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                activeDragType = el.dataset.type;
+                dragStartTime = Date.now();
+                startX = e.clientX;
+                startY = e.clientY;
+
+                // Siapkan elemen bayangan (ghost)
+                dragGhost.className = `rounded-full ${
+                    activeDragType === 'proton' ? 'w-14 h-14 particle-proton' :
+                    activeDragType === 'neutron' ? 'w-14 h-14 particle-neutron' :
+                    'w-6 h-6 particle-electron'
+                }`;
+                dragGhost.style.left = `${e.clientX}px`;
+                dragGhost.style.top = `${e.clientY}px`;
+                dragGhost.style.display = 'block';
+
+                el.setPointerCapture(e.pointerId);
+            });
+
+            el.addEventListener('pointermove', (e) => {
+                if (!activeDragType) return;
+                dragGhost.style.left = `${e.clientX}px`;
+                dragGhost.style.top = `${e.clientY}px`;
+            });
+
+            el.addEventListener('pointerup', (e) => {
+                if (!activeDragType) return;
+                
+                const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
+                const duration = Date.now() - dragStartTime;
+                const dropZone = document.getElementById('drop-zone').getBoundingClientRect();
+
+                // Jika diketuk cepat (tap/click) ATAU dijatuhkan di dalam area atom
+                const droppedInside = (
+                    e.clientX >= dropZone.left &&
+                    e.clientX <= dropZone.right &&
+                    e.clientY >= dropZone.top &&
+                    e.clientY <= dropZone.bottom
+                );
+
+                if (droppedInside || (dist < 15 && duration < 300)) {
+                    addParticle(activeDragType);
+                }
+
+                // Sembunyikan ghost
+                dragGhost.style.display = 'none';
+                activeDragType = null;
+            });
+
+            el.addEventListener('pointercancel', () => {
+                dragGhost.style.display = 'none';
+                activeDragType = null;
+            });
+        });
+
+        // Responsif saat layar diubah ukurannya
+        window.addEventListener('resize', () => {
+            renderAtom();
+        });
+    </script>
+</body>
+</html>
