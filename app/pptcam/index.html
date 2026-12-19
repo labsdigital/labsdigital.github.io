@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PPT Cam — Slide + Webcam Bubble</title>
+<style>
+  :root{
+    --bg:#0d1014;
+    --panel:#171c22;
+    --panel-2:#1f252d;
+    --line:#2a323c;
+    --text:#e8edf3;
+    --muted:#8b98a8;
+    --accent:#38e1a4;
+    --accent-dim:#1f8f68;
+    --danger:#ff6b6b;
+    --warn:#ffc857;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;overflow:hidden}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;
+  }
+
+  /* ---------------- top bar ---------------- */
+  #topbar{
+    position:fixed;top:10px;left:50%;transform:translateX(-50%);
+    display:flex;align-items:center;gap:8px;
+    background:rgba(23,28,34,.92);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:8px 10px;
+    box-shadow:0 8px 24px rgba(0,0,0,.45);
+    backdrop-filter:blur(10px);
+    z-index:120;
+    max-width:calc(100vw - 20px);
+    transition:opacity .2s, transform .2s;
+  }
+  #topbar.nav-hidden{
+    opacity:0;
+    transform:translate(-50%,-140%);
+    pointer-events:none;
+  }
+  #url-input{
+    width:min(46vw,420px);
+    font:inherit;color:var(--text);
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:9px;
+    padding:7px 11px;
+    outline:none;
+    transition:.16s;
+  }
+  #url-input:focus{border-color:var(--accent-dim);box-shadow:0 0 0 3px rgba(56,225,164,.1)}
+
+  button{
+    font:inherit;color:var(--text);
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:9px;
+    padding:7px 12px;
+    cursor:pointer;
+    transition:.16s;
+    display:inline-flex;align-items:center;gap:7px;
+    white-space:nowrap;
+  }
+  button:hover:not(:disabled){background:#283039;border-color:#38424f}
+  button:active:not(:disabled){transform:translateY(1px)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--accent);color:#04231a;border-color:var(--accent);font-weight:650}
+  button.primary:hover:not(:disabled){background:#4af0b6;border-color:#4af0b6}
+  button.ghost{background:transparent}
+  button.icon{padding:7px 9px}
+  button.dirty{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 3px rgba(56,225,164,.12)}
+
+  .pill{
+    display:inline-flex;align-items:center;gap:7px;
+    padding:5px 10px;border-radius:999px;
+    background:var(--panel-2);border:1px solid var(--line);
+    font-size:11.5px;font-weight:600;letter-spacing:.3px;color:var(--muted);
+  }
+  .pill .dot{width:8px;height:8px;border-radius:50%;background:#54606e;transition:.25s}
+  .pill.live{color:var(--accent);border-color:var(--accent-dim)}
+  .pill.live .dot{background:var(--accent);box-shadow:0 0 0 4px rgba(56,225,164,.15);animation:pulse 2s infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 7px rgba(56,225,164,0)}}
+
+  /* ---------------- settings panel ---------------- */
+  #panel{
+    position:fixed;right:16px;top:64px;
+    width:326px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:0 18px 44px rgba(0,0,0,.55);
+    padding:16px;
+    display:flex;flex-direction:column;gap:14px;
+    z-index:130;
+    max-height:calc(100vh - 84px);
+    overflow:auto;
+    transition:opacity .18s, transform .18s;
+  }
+  #panel.hidden{opacity:0;transform:translateY(-8px);pointer-events:none}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .panel-head h2{margin:0;font-size:13px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+  .group{display:flex;flex-direction:column;gap:7px}
+  .group > label:not(.toggle){
+    font-size:11px;text-transform:uppercase;letter-spacing:.9px;
+    color:var(--muted);font-weight:600;
+  }
+  select{
+    width:100%;font:inherit;color:var(--text);
+    background:var(--panel-2);border:1px solid var(--line);
+    border-radius:9px;padding:8px 10px;outline:none;transition:.16s;
+  }
+  select:focus{border-color:var(--accent-dim);box-shadow:0 0 0 3px rgba(56,225,164,.1)}
+  option{background:var(--panel-2)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .toggle{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:8px 11px;border:1px solid var(--line);border-radius:9px;
+    background:var(--panel-2);cursor:pointer;user-select:none;
+  }
+  .toggle span{font-size:13px;color:var(--text);flex:1 1 auto}
+  .toggle input{
+    appearance:none;width:36px;height:20px;border-radius:999px;
+    background:#39424e;position:relative;cursor:pointer;transition:.2s;margin:0;flex:0 0 auto;
+  }
+  .toggle input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#c9d4e0;transition:.2s}
+  .toggle input:checked{background:var(--accent-dim)}
+  .toggle input:checked::after{left:18px;background:var(--accent)}
+
+  .status-line{
+    font-size:12px;color:var(--muted);
+    background:var(--panel-2);border:1px solid var(--line);
+    border-radius:9px;padding:9px 11px;
+    font-variant-numeric:tabular-nums;line-height:1.6;
+  }
+  .status-line b{color:#d7e0ea;font-weight:600}
+  .status-line .ok{color:var(--accent)}
+  .status-line .bad{color:var(--danger)}
+
+  #log{
+    margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;
+    font-size:11.5px;font-family:ui-monospace,Consolas,monospace;
+    max-height:104px;overflow:auto;
+  }
+  #log li{color:var(--muted);overflow-wrap:anywhere}
+  #log li.err{color:var(--danger)}
+  #log li.ok{color:var(--accent)}
+  #log li.warn{color:var(--warn)}
+
+  /* ---------------- stage boxes ---------------- */
+  .box{
+    position:absolute;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+    background:#14181d;
+    touch-action:none;
+  }
+  #iframe-container{z-index:10}
+  #iframe-container iframe{width:100%;height:100%;border:none;display:block;background:#fff}
+
+  #video-container{
+    z-index:20;
+    cursor:move;
+    box-shadow:0 14px 36px rgba(0,0,0,.6);
+    border-color:#3a4552;
+    display:flex;align-items:center;justify-content:center;
+  }
+  #video-container.dragging{cursor:grabbing;box-shadow:0 18px 44px rgba(0,0,0,.7)}
+  #video{width:100%;height:100%;object-fit:cover;display:block;background:#000}
+  #video.mirror{transform:scaleX(-1)}
+  #video.contain{object-fit:contain}
+
+  .resize-handle{
+    position:absolute;bottom:4px;right:4px;width:14px;height:14px;
+    cursor:se-resize;z-index:5;border-radius:50%;
+    background:rgba(255,255,255,.85);
+    border:1px solid rgba(0,0,0,.45);
+    box-shadow:0 1px 4px rgba(0,0,0,.5);
+    transition:transform .12s, background .12s;
+  }
+  .resize-handle:hover{background:#fff;transform:scale(1.15)}
+
+  /* overlay error / ajakan aktifkan kamera */
+  #cam-overlay{
+    position:absolute;inset:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:8px;padding:14px;text-align:center;
+    background:rgba(13,16,20,.86);
+    backdrop-filter:blur(2px);
+    font-size:12px;color:var(--muted);
+    cursor:pointer;z-index:4;
+  }
+  #cam-overlay[hidden]{display:none!important}
+  #cam-overlay strong{color:#dfe7f0;font-size:13px;font-weight:600;display:block}
+  #cam-overlay.err{background:rgba(40,16,16,.9)}
+  #cam-overlay.err strong{color:var(--danger)}
+  #cam-overlay .hint{font-size:11px;line-height:1.5;max-width:26ch}
+  #cam-overlay svg{opacity:.55}
+
+  /* badge ukuran bubble — hanya saat drag/resize */
+  #size-badge{
+    position:absolute;top:-9px;left:50%;transform:translateX(-50%);
+    background:var(--panel-2);border:1px solid var(--line);
+    border-radius:999px;padding:1px 8px;
+    font-size:10.5px;color:var(--muted);
+    opacity:0;transition:.15s;pointer-events:none;white-space:nowrap;z-index:6;
+  }
+  #video-container.dragging #size-badge,
+  #video-container.resizing #size-badge{opacity:1}
+
+  #toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);
+    background:#1f2731;border:1px solid #333e4c;color:var(--text);
+    padding:9px 16px;border-radius:10px;
+    box-shadow:0 12px 32px rgba(0,0,0,.5);
+    opacity:0;pointer-events:none;transition:.22s;
+    font-size:13px;z-index:200;max-width:80vw;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #toast.err{border-color:#6b3030;background:#2a1b1b}
+
+  .kbd{
+    display:inline-block;padding:0 5px;border-radius:5px;
+    background:#232a33;border:1px solid #38424f;border-bottom-width:2px;
+    font:10.5px/1.6 ui-monospace,Consolas,monospace;color:#c3cedb;
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ top bar: URL presentasi + setting kamera ============ -->
+<div id="topbar">
+  <input type="text" id="url-input" placeholder="URL slide / presentasi"
+         value="taraka.id" spellcheck="false">
+  <button class="primary" id="btnOpen">Buka</button>
+  <span class="pill" id="pill"><span class="dot"></span><span id="pillText">Offline</span></span>
+  <button class="icon" id="btnPanel" title="Setting kamera (C)" aria-expanded="false">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+      <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/>
+    </svg>
+  </button>
+</div>
+
+<!-- ============ panel setting kamera ============ -->
+<section id="panel" class="hidden" aria-label="Setting kamera">
+  <div class="panel-head">
+    <h2>Setting kamera</h2>
+    <button class="ghost icon" id="btnClosePanel" title="Tutup (Esc)">✕</button>
+  </div>
+
+  <div class="group">
+    <label for="selDevice">Kamera</label>
+    <select id="selDevice"></select>
+  </div>
+
+  <div class="row">
+    <div class="group">
+      <label for="selRes">Resolusi</label>
+      <select id="selRes">
+        <option value="1920x1080">1920 × 1080</option>
+        <option value="1280x960">1280 × 960</option>
+        <option value="1280x720" selected>1280 × 720 ★</option>
+        <option value="800x600">800 × 600</option>
+        <option value="640x480">640 × 480</option>
+      </select>
+    </div>
+    <div class="group">
+      <label for="selFps">Frame rate</label>
+      <select id="selFps">
+        <option value="30" selected>30 fps</option>
+        <option value="25">25 fps</option>
+        <option value="15">15 fps</option>
+        <option value="10">10 fps</option>
+        <option value="5">5 fps</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="group">
+    <label for="chkMirror">Tampilan</label>
+    <label class="toggle" for="chkMirror"><span>Cermin (mirror)</span><input type="checkbox" id="chkMirror"></label>
+    <label class="toggle" for="chkContain"><span>Letterbox (contain)</span><input type="checkbox" id="chkContain"></label>
+    <label class="toggle" for="chkAuto"><span>Auto-connect saat dibuka</span><input type="checkbox" id="chkAuto" checked></label>
+  </div>
+
+  <div class="row">
+    <button class="primary" id="btnApply" title="Terapkan tanpa memutus stream">Terapkan (seamless)</button>
+    <button id="btnRestart" title="Muat ulang stream dari nol">Muat ulang</button>
+  </div>
+
+  <div class="status-line" id="statusLine">Kamera belum aktif</div>
+
+  <ul id="log" aria-live="polite"></ul>
+</section>
+
+<!-- ============ iframe presentasi ============ -->
+<div class="box" id="iframe-container">
+  <iframe id="dynamic-iframe" src="https://taraka.id" allow="fullscreen"></iframe>
+  <div class="resize-handle"></div>
+</div>
+
+<!-- ============ bubble webcam ============ -->
+<div class="box" id="video-container">
+  <video id="video" autoplay muted playsinline></video>
+
+  <div id="cam-overlay" hidden>
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+      <path d="M15 10.5V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3.5l6 4v-11l-6 4Z"/>
+    </svg>
+    <strong id="camOverlayTitle">Kamera belum aktif</strong>
+    <div class="hint" id="camOverlayHint">Klik di sini untuk menyalakan kamera.</div>
+  </div>
+
+  <span id="size-badge"></span>
+  <div class="resize-handle" title="Tarik untuk ubah ukuran"></div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ================================================================
+     KONFIGURASI — mengacu pada index.html yang sudah terbukti bekerja
+     Kamera target: "HD video" (USB\VID_349C&PID_3301), MJPEG-only
+     ================================================================ */
+  const TARGET_LABEL = /^hd\s*video$/i;
+  const STORE_KEY    = "pptcam2.settings.v1";
+
+  const $ = (id) => document.getElementById(id);
+  const video    = $("video");
+  const vbox     = $("video-container");
+  const ibox     = $("iframe-container");
+  const panel    = $("panel");
+  const selDevice = $("selDevice");
+  const selRes   = $("selRes");
+  const selFps   = $("selFps");
+  const chkMirror = $("chkMirror");
+  const chkContain = $("chkContain");
+  const chkAuto  = $("chkAuto");
+  const btnApply = $("btnApply");
+  const overlay  = $("cam-overlay");
+  const logEl    = $("log");
+
+  let stream   = null;
+  let rebuilding = false;
+  let starting = false;
+  let navHidden = false;
+  let slideGeom = null;   // geometri slide saat toolbar TAMPIL
+
+  /* ----------------------------- util ----------------------------- */
+  const log = (msg, kind = "") => {
+    const li = document.createElement("li");
+    li.textContent = `${new Date().toLocaleTimeString("id-ID", { hour12: false })}  ${msg}`;
+    if (kind) li.className = kind;
+    logEl.prepend(li);
+    while (logEl.children.length > 40) logEl.lastChild.remove();
+  };
+
+  let toastTimer;
+  const toast = (msg, isErr = false) => {
+    const el = $("toast");
+    el.textContent = msg;
+    el.className = "show" + (isErr ? " err" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (el.className = ""), 2600);
+  };
+
+  const prefs = {
+    read() {
+      try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); }
+      catch { return {}; }
+    },
+    write(patch) {
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify({ ...this.read(), ...patch }));
+      } catch { /* ignore */ }
+    },
+  };
+
+  const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+
+  /* ------------------------- overlay kamera ------------------------ */
+  function showOverlay(title, hint, isError = false) {
+    $("camOverlayTitle").textContent = title;
+    $("camOverlayHint").textContent = hint;
+    overlay.classList.toggle("err", isError);
+    overlay.hidden = false;
+  }
+  function hideOverlay() { overlay.hidden = true; }
+
+  const describeError = (err) => {
+    switch (err && err.name) {
+      case "NotAllowedError":
+      case "SecurityError":
+        return {
+          title: "Izin kamera ditolak",
+          hint: "Windows Settings → Privacy & security → Camera: aktifkan akses untuk browser ini, lalu klik ulang.",
+        };
+      case "NotFoundError":
+      case "DevicesNotFoundError":
+        return { title: "Kamera tidak ditemukan", hint: "Periksa kabel USB kamera, lalu klik ulang." };
+      case "NotReadableError":
+      case "TrackStartError":
+        return {
+          title: "Kamera sedang dipakai",
+          hint: "Tutup Zoom / OBS / tab Webcam Test yang memakai kamera ini, lalu klik ulang.",
+        };
+      case "OverconstrainedError":
+        return {
+          title: "Resolusi tidak didukung",
+          hint: "Pilih 1280 × 720 @ 25 fps di setting kamera, lalu klik Terapkan.",
+        };
+      case "AbortError":
+        return { title: "Gagal memulai kamera", hint: "Cabut dan colok ulang kamera, lalu klik ulang." };
+      default:
+        return {
+          title: "Gagal membuka kamera",
+          hint: (err && err.message) || "Terjadi kesalahan tidak dikenal.",
+        };
+    }
+  };
+
+  /* --------------------------- device list ------------------------- */
+  const cleanLabel = (d, i) => (d.label || "").trim() || `Kamera ${i + 1}`;
+
+  async function listDevices() {
+    const all = await navigator.mediaDevices.enumerateDevices();
+    const cams = all.filter((d) => d.kind === "videoinput");
+    const pending = cams.length > 0 && cams.every((c) => !c.deviceId);
+
+    const prev = selDevice.value;
+    rebuilding = true;
+    selDevice.replaceChildren();
+
+    cams.forEach((d, i) => {
+      const opt = document.createElement("option");
+      opt.value = d.deviceId;
+      opt.textContent = pending
+        ? "Kamera default (klik untuk memberi izin)"
+        : cleanLabel(d, i);
+      selDevice.append(opt);
+    });
+
+    if (!cams.length) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "Tidak ada kamera terdeteksi";
+      selDevice.append(opt);
+    }
+
+    const saved = prefs.read().deviceId;
+    let pick = "";
+    if (saved && cams.some((c) => c.deviceId === saved)) pick = saved;
+    else if (prev && cams.some((c) => c.deviceId === prev)) pick = prev;
+    else {
+      const hit = cams.find((c, i) => TARGET_LABEL.test(cleanLabel(c, i)));
+      pick = hit ? hit.deviceId : (cams[0] ? cams[0].deviceId : "");
+    }
+    if (pick) selDevice.value = pick;
+
+    rebuilding = false;
+    markDirty(false);
+    return cams;
+  }
+
+  /* --------------------------- constraints ------------------------- */
+  function buildConstraints(deviceId, mode = "exact") {
+    const [w, h] = selRes.value.split("x").map(Number);
+    const fps = Number(selFps.value);
+    const size = mode === "exact"
+      ? { width: { exact: w }, height: { exact: h } }
+      : { width: { ideal: w }, height: { ideal: h } };
+
+    const c = {
+      audio: false,
+      video: { ...size, frameRate: { ideal: fps, max: fps }, aspectRatio: { ideal: w / h } },
+    };
+    if (deviceId) c.video.deviceId = { exact: deviceId };
+    return c;
+  }
+
+  const withPermissionHint = (promise, ms = 12000) => new Promise((resolve, reject) => {
+    let done = false;
+    const timer = setTimeout(() => {
+      if (!done) log("Menunggu izin kamera — klik “Allow/Izinkan” di address bar.", "warn");
+    }, ms);
+    promise.then(
+      (v) => { done = true; clearTimeout(timer); resolve(v); },
+      (e) => { done = true; clearTimeout(timer); reject(e); }
+    );
+  });
+
+  /* ------------------------- start / stop -------------------------- */
+  /**
+   * @param {{soft?: boolean}} opts  soft = tukar stream tanpa kotak hitam
+   */
+  async function start({ soft = false } = {}) {
+    if (starting) return false;
+    starting = true;
+    if (!soft) stop(true);
+
+    const deviceId = selDevice.value || undefined;
+    log(`Membuka ${selRes.value} @ ${selFps.value}fps…`);
+
+    let next = null;
+    try {
+      next = await withPermissionHint(
+        navigator.mediaDevices.getUserMedia(buildConstraints(deviceId, "exact"))
+      );
+      log("Stream aktif (constraint exact).", "ok");
+    } catch (err) {
+      if (err.name === "OverconstrainedError" || err.name === "NotReadableError") {
+        log(`Gagal (${err.name}) — coba constraint lunak…`, "warn");
+        try {
+          next = await withPermissionHint(
+            navigator.mediaDevices.getUserMedia(buildConstraints(deviceId, "ideal"))
+          );
+          log("Stream aktif (constraint lunak).", "ok");
+        } catch (err2) {
+          failStart(err2);
+          starting = false;
+          return false;
+        }
+      } else {
+        failStart(err);
+        starting = false;
+        return false;
+      }
+    }
+
+    // Tukar stream: stream baru sudah hidup sebelum stream lama dimatikan
+    const old = stream;
+    stream = next;
+    video.srcObject = next;
+    try { await video.play(); }
+    catch { log("Autoplay ditahan browser, klik bubble untuk play.", "warn"); }
+    if (old) old.getTracks().forEach((t) => t.stop());
+
+    const track = stream.getVideoTracks()[0];
+    track.onended = () => {
+      log("Track berakhir (kamera dilepas?).", "warn");
+      stop(true);
+      showOverlay("Kamera terputus", "Klik untuk menyalakan ulang.", true);
+    };
+
+    hideOverlay();
+    setLive(true);
+    await listDevices();
+    if (deviceId) selDevice.value = deviceId;
+    markDirty(false);
+
+    prefs.write({
+      granted: true,
+      deviceId: selDevice.value,
+      res: selRes.value,
+      fps: selFps.value,
+      mirror: chkMirror.checked,
+      contain: chkContain.checked,
+      auto: chkAuto.checked,
+    });
+
+    log(`Aktif: ${(track.label || "").trim() || "kamera"}`, "ok");
+    updateStatus();
+    starting = false;
+    return true;
+  }
+
+  function failStart(err) {
+    const d = describeError(err);
+    log(`${d.title} — ${d.hint}`, "err");
+    toast(d.title, true);
+
+    // Stream lama masih hidup (kasus ganti setting): pertahankan, jangan matikan
+    if (stream && video.srcObject) {
+      log("Stream sebelumnya tetap berjalan; setting baru belum diterapkan.", "warn");
+      setLive(true);
+      updateStatus();
+      markDirty(true);
+      return;
+    }
+
+    showOverlay(d.title, d.hint, true);
+    setLive(false);
+    updateStatus(err);
+  }
+
+  function stop(silent = false) {
+    if (stream) {
+      stream.getTracks().forEach((t) => t.stop());
+      stream = null;
+      if (!silent) log("Kamera dihentikan.");
+    }
+    video.srcObject = null;
+    setLive(false);
+  }
+
+  /* ---------------------- seamless apply --------------------------- */
+  /**
+   * Menerapkan setting tanpa memutus stream bila memungkinkan:
+   *  - device sama  → track.applyConstraints()  (tanpa flicker sama sekali)
+   *  - device beda  → stream baru disiapkan dulu, lalu ditukar (tanpa kotak hitam)
+   */
+  async function applySeamless({ forceRestart = false } = {}) {
+    const track = stream && stream.getVideoTracks()[0];
+    if (!track) { await start(); return; }
+
+    const [w, h] = selRes.value.split("x").map(Number);
+    const fps = Number(selFps.value);
+    const devWanted = selDevice.value || "";
+    const devNow = (track.getSettings && track.getSettings().deviceId) || "";
+
+    saveViewPrefs();
+
+    // Device berbeda atau diminta restart → tukar stream (soft)
+    if (forceRestart || (devWanted && devNow && devWanted !== devNow)) {
+      log(forceRestart ? "Restart stream…" : "Ganti kamera — menyiapkan stream baru…");
+      const ok = await start({ soft: true });
+      if (ok) toast(forceRestart ? "Stream dimuat ulang" : "Kamera diganti (tanpa kotak hitam)");
+      return;
+    }
+
+    // Device sama → applyConstraints: stream tidak berhenti
+    const before = track.getSettings();
+    try {
+      await track.applyConstraints({
+        width: { ideal: w },
+        height: { ideal: h },
+        frameRate: { ideal: fps, max: fps },
+      });
+
+      const now = track.getSettings();
+      const okRes = Math.abs((now.width || 0) - w) <= 8 && Math.abs((now.height || 0) - h) <= 8;
+      const changed = now.width !== before.width || now.height !== before.height || now.frameRate !== before.frameRate;
+
+      if (!okRes) {
+        log(`applyConstraints tidak memberi ${w}×${h} (dapat ${now.width}×${now.height}) — restart track.`, "warn");
+        const ok = await start({ soft: true });
+        if (ok) toast(`Resolusi disesuaikan ke ${now.width}×${now.height ?? "?"}`);
+        return;
+      }
+
+      log(`Seamless OK: ${now.width}×${now.height} @ ${Math.round(now.frameRate || fps)}fps${changed ? "" : " (sudah sama)"}`, "ok");
+      toast("Setting diterapkan — stream tidak terputus");
+      updateStatus();
+      markDirty(false);
+      saveViewPrefs();
+    } catch (err) {
+      log(`applyConstraints gagal (${err.name}) — restart track.`, "warn");
+      const ok = await start({ soft: true });
+      if (ok) toast("Setting diterapkan lewat restart stream");
+    }
+  }
+
+  function saveViewPrefs() {
+    prefs.write({
+      deviceId: selDevice.value,
+      res: selRes.value,
+      fps: selFps.value,
+      mirror: chkMirror.checked,
+      contain: chkContain.checked,
+      auto: chkAuto.checked,
+    });
+  }
+
+  function markDirty(dirty) {
+    btnApply.classList.toggle("dirty", !!dirty);
+    btnApply.textContent = dirty ? "Terapkan (seamless) •" : "Terapkan (seamless)";
+  }
+
+  /* ---------------------------- status ----------------------------- */
+  function setLive(isLive) {
+    $("pill").classList.toggle("live", isLive);
+    $("pillText").textContent = isLive ? "Live" : "Offline";
+  }
+
+  function updateStatus(err) {
+    const line = $("statusLine");
+    if (err) {
+      line.innerHTML = `<span class="bad">${err.name || "Error"}</span><br>${(err.message || "").slice(0, 120)}`;
+      return;
+    }
+    const track = stream && stream.getVideoTracks()[0];
+    if (!track) { line.textContent = "Kamera belum aktif"; return; }
+    const s = track.getSettings();
+    const caps = (track.getCapabilities && track.getCapabilities().pixelFormat) || [];
+    const fmt = caps.length ? caps.map((c) => String(c).toUpperCase()).join(" / ") : "MJPEG";
+    line.innerHTML =
+      `<b>${(track.label || "").trim() || "kamera"}</b><br>` +
+      `<span class="ok">${s.width}×${s.height} @ ${Math.round(s.frameRate || 0)}fps</span> · ${fmt}`;
+  }
+
+  /* --------------------- drag & resize box ------------------------- */
+  function makeDraggable(el, key) {
+    let drag = null;
+
+    el.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".resize-handle") || e.target.closest("button")) return;
+      const r = el.getBoundingClientRect();
+      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      el.classList.add("dragging");
+      try { el.setPointerCapture(e.pointerId); } catch { /* pointer sintetis */ }
+      e.preventDefault();
+    });
+
+    el.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const r = el.getBoundingClientRect();
+      const left = clamp(e.clientX - drag.dx, -r.width * 0.5, window.innerWidth - r.width * 0.5);
+      const top = clamp(e.clientY - drag.dy, 0, window.innerHeight - 40);
+      el.style.left = `${left}px`;
+      el.style.top = `${top}px`;
+      el.style.right = "auto";
+      el.style.bottom = "auto";
+    });
+
+    el.addEventListener("pointerup", (e) => {
+      if (!drag) return;
+      drag = null;
+      el.classList.remove("dragging");
+      try { el.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+      saveGeom(el, key);
+    });
+    el.addEventListener("pointercancel", () => {
+      drag = null;
+      el.classList.remove("dragging");
+    });
+  }
+
+  function makeResizable(el, key, { minW, minH, keepAspect } = {}) {
+    const handle = el.querySelector(".resize-handle");
+    let start = null;
+
+    handle.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      start = { w: r.width, h: r.height, x: e.clientX, y: e.clientY };
+      el.classList.add("resizing");
+      try { handle.setPointerCapture(e.pointerId); } catch { /* pointer sintetis */ }
+    });
+
+    handle.addEventListener("pointermove", (e) => {
+      if (!start) return;
+      let w = start.w + (e.clientX - start.x);
+      let h = start.h + (e.clientY - start.y);
+      w = clamp(w, minW || 120, window.innerWidth - 20);
+      h = clamp(h, minH || 120, window.innerHeight - 20);
+      if (keepAspect) h = Math.round(w * keepAspect);
+      el.style.width = `${Math.round(w)}px`;
+      el.style.height = `${Math.round(h)}px`;
+      updateSizeBadge();
+    });
+
+    const end = (e) => {
+      if (!start) return;
+      start = null;
+      el.classList.remove("resizing");
+      try { handle.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+      saveGeom(el, key);
+    };
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  }
+
+  function updateSizeBadge() {
+    const r = vbox.getBoundingClientRect();
+    $("size-badge").textContent = `${Math.round(r.width)} × ${Math.round(r.height)}`;
+  }
+
+  /* ---------------- geometri slide + tinggi toolbar ---------------- */
+  function navHeight() {
+    return $("topbar").offsetHeight + 20;
+  }
+
+  function renderSlide() {
+    if (!slideGeom) return;
+    const offset = navHidden ? Math.max(0, slideGeom.top - 8) : 0;
+    ibox.style.left = `${slideGeom.left}px`;
+    ibox.style.top = `${slideGeom.top - offset}px`;
+    ibox.style.width = `${slideGeom.width}px`;
+    ibox.style.height = `${slideGeom.height + offset}px`;
+    ibox.style.right = "auto";
+    ibox.style.bottom = "auto";
+  }
+
+  function setSlideGeom(g) {
+    slideGeom = {
+      left: clamp(g.left, 0, Math.max(0, window.innerWidth - 160)),
+      top: clamp(g.top, 8, Math.max(8, window.innerHeight - 140)),
+      width: clamp(g.width, 320, window.innerWidth - 8),
+      height: clamp(g.height, 200, window.innerHeight - 8),
+    };
+    renderSlide();
+  }
+
+  /** Sembunyikan/tampilkan toolbar; preview slide ikut naik/turun. */
+  function toggleNav(force) {
+    const hide = typeof force === "boolean" ? force : !navHidden;
+    if (hide === navHidden) return;
+    navHidden = hide;
+    $("topbar").classList.toggle("nav-hidden", hide);
+    if (hide) togglePanel(false);
+    renderSlide();
+    if (hide) toast("Toolbar disembunyikan — tekan Esc untuk menampilkan");
+  }
+
+  function saveGeom(el, key) {
+    const r = el.getBoundingClientRect();
+
+    if (el === ibox) {
+      const offset = navHidden ? Math.max(0, slideGeom.top - 8) : 0;
+      setSlideGeom({
+        left: r.left,
+        top: r.top + offset,
+        width: r.width,
+        height: r.height - offset,
+      });
+      prefs.write({
+        geom: { ...(prefs.read().geom || {}), slide: { ...slideGeom } },
+      });
+      return;
+    }
+
+    prefs.write({
+      geom: {
+        ...(prefs.read().geom || {}),
+        [key]: { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) },
+      },
+    });
+    if (el === vbox) updateSizeBadge();
+  }
+
+  function applyGeom(el, key, fallback) {
+    const g = (prefs.read().geom || {})[key];
+    const use = g && Number.isFinite(g.left) ? g : fallback;
+    const w = clamp(use.width, 100, window.innerWidth - 16);
+    const h = clamp(use.height, 100, window.innerHeight - 16);
+    el.style.left = `${clamp(use.left, 0, window.innerWidth - 80)}px`;
+    el.style.top = `${clamp(use.top, 46, window.innerHeight - 80)}px`;
+    el.style.width = `${w}px`;
+    el.style.height = `${h}px`;
+    el.style.right = "auto";
+    el.style.bottom = "auto";
+  }
+
+  /* --------------------------- iframe URL -------------------------- */
+  function normalizeUrl(raw) {
+    let u = (raw || "").trim();
+    if (!u) return "";
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = `https://${u}`;
+    return u;
+  }
+
+  function setIframeUrl() {
+    const url = normalizeUrl($("url-input").value);
+    if (!url) { toast("URL masih kosong", true); return; }
+    $("dynamic-iframe").src = url;
+    $("url-input").value = url;
+    prefs.write({ iframeUrl: url });
+    toast("URL slide dimuat");
+  }
+
+  /* --------------------------- panel toggle ------------------------ */
+  function togglePanel(force) {
+    const show = typeof force === "boolean" ? force : panel.classList.contains("hidden");
+    panel.classList.toggle("hidden", !show);
+    $("btnPanel").setAttribute("aria-expanded", String(show));
+    if (show) { listDevices().catch(() => {}); }
+  }
+
+  /* ------------------------------ events --------------------------- */
+  $("btnOpen").addEventListener("click", setIframeUrl);
+  $("url-input").addEventListener("keydown", (e) => { if (e.key === "Enter") setIframeUrl(); });
+  $("btnPanel").addEventListener("click", () => togglePanel());
+  $("btnClosePanel").addEventListener("click", () => togglePanel(false));
+  btnApply.addEventListener("click", () => applySeamless());
+  $("btnRestart").addEventListener("click", () => applySeamless({ forceRestart: true }));
+
+  overlay.addEventListener("click", () => start());
+
+  const onSettingChange = () => {
+    if (rebuilding) return;
+    saveViewPrefs();
+    markDirty(true);
+  };
+  selDevice.addEventListener("change", onSettingChange);
+  selRes.addEventListener("change", onSettingChange);
+  selFps.addEventListener("change", onSettingChange);
+
+  const applyView = () => {
+    video.classList.toggle("mirror", chkMirror.checked);
+    video.classList.toggle("contain", chkContain.checked);
+    prefs.write({ mirror: chkMirror.checked, contain: chkContain.checked });
+  };
+  chkMirror.addEventListener("change", applyView);
+  chkContain.addEventListener("change", applyView);
+  chkAuto.addEventListener("change", () => prefs.write({ auto: chkAuto.checked }));
+
+  document.addEventListener("keydown", (e) => {
+    const typing = e.target instanceof Element ? e.target.matches("input, select, textarea") : false;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      toggleNav();          // sembunyikan / tampilkan toolbar
+      return;
+    }
+    if (typing) return;
+    if (e.key.toLowerCase() === "c") { e.preventDefault(); togglePanel(); }
+    if (e.key.toLowerCase() === "r") { e.preventDefault(); applySeamless({ forceRestart: true }); }
+    if (e.key.toLowerCase() === "m") { chkMirror.checked = !chkMirror.checked; applyView(); }
+  });
+
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener("devicechange", async () => {
+      log("Perubahan perangkat — refresh daftar kamera.");
+      try { await listDevices(); } catch { /* ignore */ }
+    });
+  }
+
+  window.addEventListener("resize", () => {
+    const r = vbox.getBoundingClientRect();
+    if (r.right > window.innerWidth) vbox.style.left = `${Math.max(0, window.innerWidth - r.width - 8)}px`;
+    if (r.bottom > window.innerHeight) vbox.style.top = `${Math.max(46, window.innerHeight - r.height - 8)}px`;
+    if (slideGeom) setSlideGeom(slideGeom);   // jaga slide tetap dalam viewport
+    updateSizeBadge();
+  });
+
+  window.addEventListener("beforeunload", () => {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+  });
+
+  /* ------------------------------ boot ----------------------------- */
+  (async function init() {
+    const p = prefs.read();
+    if (p.res) selRes.value = p.res;
+    if (p.fps) selFps.value = p.fps;
+    if (typeof p.auto === "boolean") chkAuto.checked = p.auto;
+    chkMirror.checked = !!p.mirror;
+    chkContain.checked = !!p.contain;
+    applyView();
+
+    if (p.iframeUrl) {
+      $("url-input").value = p.iframeUrl;
+      $("dynamic-iframe").src = p.iframeUrl;
+    } else {
+      const url = normalizeUrl($("url-input").value);
+      if (url) { $("dynamic-iframe").src = url; $("url-input").value = url; }
+    }
+
+    // Geometri awal
+    applyGeom(vbox, "cam", { left: 70, top: navHeight(), width: 180, height: 320 });
+
+    const savedSlide = (p.geom || {}).slide;
+    const nav = navHeight();
+    setSlideGeom(savedSlide && Number.isFinite(savedSlide.left) ? savedSlide : {
+      left: 290,
+      top: nav,
+      width: Math.min(1040, window.innerWidth - 360),
+      height: Math.min(660, window.innerHeight - nav - 16),
+    });
+    updateSizeBadge();
+
+    makeDraggable(vbox, "cam");
+    makeDraggable(ibox, "slide");
+    makeResizable(vbox, "cam", { minW: 110, minH: 190 });
+    makeResizable(ibox, "slide", { minW: 320, minH: 220 });
+
+    if (!window.isSecureContext) {
+      log("Konteks tidak aman — gunakan http://localhost atau file:// di Chrome/Edge.", "warn");
+    }
+
+    try { await listDevices(); }
+    catch (e) { log(`Enumerasi kamera gagal: ${e.name}`, "err"); }
+
+    let permission = "prompt";
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        const st = await navigator.permissions.query({ name: "camera" });
+        permission = st.state;
+      }
+    } catch { /* tidak selalu tersedia */ }
+
+    const canAuto = chkAuto.checked && (permission === "granted" || p.granted === true);
+    if (canAuto) {
+      start();
+    } else {
+      showOverlay("Kamera belum aktif", "Klik di sini untuk menyalakan kamera (butuh izin).");
+      log("Menunggu tindakan: klik bubble kamera untuk memberi izin.", "warn");
+    }
+
+    log("Siap. Shortcut: C = setting kamera, R = restart, M = mirror, Esc = toolbar.");
+  })();
+})();
+</script>
+</body>
+</html>
